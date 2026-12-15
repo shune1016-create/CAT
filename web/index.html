@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;800&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Sans+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
 /* 포스터처럼: 짙은 차콜 바탕, 왼쪽 정렬의 굵은 제목, 회색 대문자 문구와 세로선 목록.
    그라데이션은 배경 한 군데 (오른쪽 위의 관 모양 + 점무늬) 에만, 키 컬러에서 뽑아 낸다.
@@ -24,8 +25,8 @@
   --sh-l: color-mix(in oklab, var(--base) 95%, #ffffff);
   --err: #ff8f80;
   color-scheme: dark;
-  --f-display: "Montserrat", "IBM Plex Sans KR", system-ui, sans-serif;
-  --f-body: "IBM Plex Sans KR", system-ui, sans-serif;
+  --f-display: "Montserrat", "Paperlogy", "IBM Plex Sans KR", system-ui, sans-serif;
+  --f-body: "Paperlogy", "IBM Plex Sans KR", system-ui, sans-serif;
   --f-ipa: "Noto Sans Mono", "Noto Sans", "DejaVu Sans Mono", ui-monospace, monospace;
 }
 :root[data-theme="light"] {
@@ -207,6 +208,8 @@ details.more[open] > .reading { margin-top: 16px; }
 .nat-lis { font-family: "Lispelonat", var(--f-ipa); }
 .ilg tr.nat.nat-lis td { font-size: 21px; }
 .nat-tax { font-family: "Oksho Sans", var(--f-ipa); }
+@font-face { font-family: "Neti Deco Sans"; src: url(data:font/ttf;base64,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) format("truetype"); font-display: block; }
+.nat-net { font-family: "Neti Deco Sans", var(--f-ipa); }
 #out.no-nat tr.nat { display: none; }
 /* UMR 의미 그래프 */
 details.umr { margin-top: 4px; padding-left: 16px; border-left: 2px solid var(--c3); }
@@ -330,7 +333,7 @@ details.scope ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 4px
     </div>
     <p class="hint"><b>^</b> = ʌ, <b>u'</b> = ɯ 로 쳐도 됩니다. Ctrl+Enter 로 번역.</p>
     <label class="polish" for="polishOn"><input type="checkbox" id="polishOn" checked> Claude 다듬기 <span>— 끄면 규칙 번역만 (직역 그대로)</span></label>
-    <label class="polish" for="natOn"><input type="checkbox" id="natOn" checked> 고유 문자 <span>— 블레아스어·리스펠로나트 원문 위에 고유 문자 줄</span></label>
+    <label class="polish" for="natOn"><input type="checkbox" id="natOn" checked> 고유 문자 <span>— 블레아스어·리스펠로나트·네티어 원문 위에 고유 문자 줄</span></label>
     <span class="dir" id="dir"></span>
   </section>
 
@@ -2021,7 +2024,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
 </script>
 <script type="text/cat-deferred">
 /* CAT 고유 문자 (2026-12-15)
- * 블레아스어(Bleas Sans), 리스펠로나트(Lispelonat), 타크데어(Oksho Sans) 원문 줄을 고유 문자로도 보여 준다.
+ * 블레아스어(Bleas Sans), 리스펠로나트(Lispelonat), 표준 네티어(Neti Deco Sans), 타크데어(Oksho Sans) 원문 줄을 고유 문자로도 보여 준다.
  * - 블레아스어·리스펠로나트 폰트는 사용 영역(PUA, U+E000~) 글자라서 로마자/IPA → PUA 로 바꿔 적는다.
  * - 타크데어 폰트는 로마자 자리에 그대로 그려져 있어 글꼴만 바꾸면 된다.
  * window.catScript = {bla(text), lis(text), tax(text), paint(root)}. node 에서도 require 됨.
@@ -2087,6 +2090,19 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     }
     return out;
   }
+  // ---------- 표준 네티어 (Neti Deco Sans): 사용자 글자표 2026-12-15, U+E000~E025 차례대로 ----------
+  // 모음 7, w, 이중모음 13 (ya yo' yo yu ye yu' u'i wa wo' wu we wi), 자음 18. y 는 i 와 같은 글자, ø 글자는 " (성문 자리 글자, "am 바위) 로 씀
+  var NMAP = {"a": "\uE000", "o'": "\uE001", "o": "\uE002", "u": "\uE003", "e": "\uE004", "i": "\uE005", "u'": "\uE006", "w": "\uE007", "ya": "\uE008", "yo'": "\uE009", "yo": "\uE00A", "yu": "\uE00B", "ye": "\uE00C", "yu'": "\uE00D", "u'i": "\uE00E", "wa": "\uE00F", "wo'": "\uE010", "wu": "\uE011", "we": "\uE012", "wi": "\uE013", "g": "\uE014", "k": "\uE015", "r": "\uE016", "l": "\uE017", "\"": "\uE018", "n'": "\uE019", "h": "\uE01A", "n": "\uE01B", "d": "\uE01C", "t": "\uE01D", "m": "\uE01E", "b": "\uE01F", "v": "\uE020", "p": "\uE021", "s": "\uE022", "j": "\uE023", "z": "\uE024", "c": "\uE025", "y": "\uE005"};
+  var NKEYS = Object.keys(NMAP).sort(function (a, b) { return b.length - a.length; });
+  function netWord(w) {
+    var s = w.toLowerCase().replace(/[’‘]/g, "'").replace(/[“”]/g, '"'), out = "", i = 0;
+    outer: while (i < s.length) {
+      for (var k = 0; k < NKEYS.length; k++) if (s.substr(i, NKEYS[k].length) === NKEYS[k]) { out += NMAP[NKEYS[k]]; i += NKEYS[k].length; continue outer; }
+      if (/[\s,.?!()\[\]:;…\-\/{}]/.test(s[i])) { out += s[i]; i++; continue; }
+      return null;
+    }
+    return out;
+  }
   function each(text, f, opt) {   // 낱말마다 바꾸고, 못 바꾸는 낱말은 그대로 (span 으로 표시할 수 있게 조각 배열로)
     return String(text).split(/(\s+)/).map(function (w) {
       if (!w || /^\s+$/.test(w)) return {t: w, ok: true};
@@ -2098,13 +2114,15 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
   var API = {
     bla: function (t, cpy) { return join(each(t, blaWord, cpy)); },   // cpy: 복사격 낱말
     lis: function (t) { return join(each(t, lisWord)); },
+    net: function (t) { return join(each(t, netWord)); },
     tax: function (t) { return String(t); },   // Oksho 는 로마자 자리에 그려져 있음 (정서법 탭: 로마자 한 글자 = Okshō 한 글자)
-    parts: function (lang, t, cpy) { return lang === "tax" ? [{t: String(t), ok: true}] : each(t, lang === "lis" ? lisWord : blaWord, cpy); }
+    parts: function (lang, t, cpy) { return lang === "tax" ? [{t: String(t), ok: true}] : each(t, lang === "lis" ? lisWord : lang === "net" ? netWord : blaWord, cpy); }
   };
   // ---------- 화면: 원문 줄(tr.s) 위에 고유 문자 줄(tr.nat)을 칸 맞춰 넣음 ----------
-  var FONT = {bla: "nat-bla", lis: "nat-lis", tax: "nat-tax"};
+  var FONT = {bla: "nat-bla", lis: "nat-lis", tax: "nat-tax", net: "nat-net"};
   function langOf(table) {
-    if (table.closest(".t-net, .t-neto, details.umr")) return null;
+    if (table.closest("details.umr")) return null;
+    if (table.closest(".t-net, .t-neto")) return "net";
     if (table.closest(".t-tax")) return "tax";
     if (table.closest(".t-lis")) return "lis";
     if (table.closest(".t-bla")) return "bla";
