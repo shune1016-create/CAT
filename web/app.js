@@ -15,6 +15,8 @@
     ".cat-toast button{font:inherit;font-size:13px;padding:4px 12px;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;white-space:nowrap}",
     ".cat-toast .x{border:0;opacity:.6;padding:0 4px}",
     ".cat-link{font:inherit;font-size:inherit;background:none;border:0;padding:0;margin-left:8px;color:var(--key,#f0457a);cursor:pointer;text-decoration:underline;text-underline-offset:2px}",
+    /* 앱에는 Claude 가 없으므로 "Claude 다듬기" 스위치를 숨김 */
+    "label[for=polishOn]{display:none}",
     ".cat-boot-error{margin:16px;padding:12px 16px;border-radius:12px;background:#5a2020;color:#fff}"
   ].join("\n");
   document.head.appendChild(css);

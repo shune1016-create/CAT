@@ -1826,6 +1826,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
         if (f === "MannerAdv") return add(ev, ":manner", adj(t[1]));
         if (TIME[f]) return add(ev, ":temporal", g.node(TIME[f]));
         if (f === "ThereAdv") return add(ev, ":place", g.node("there"));
+        if (f === "HereAdv") return add(ev, ":place", g.node("here"));
         if (f === "BakAdv") { var st = g.node("state"); add(st, ":mod", zcl(t[2])); return add(ev, CASE[t[1][0]] || ":mod", st); }
         if (f === "SAdvAdv") return sadv(t[1], ev);
         return add(ev, ":mod", g.node(clean(f)));
@@ -3118,12 +3119,28 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
   // ---------- 리스펠로나트 (lisfe/analyzer.py · render.py 와 같은 규칙) ----------
   var LIS = VOCAB.lis, LIS_KNOWN = new Set(LIS.known), LIS_PAIRS = new Set(LIS.pairs);
   var LIS_SUF = Object.assign({ye: "OBL", ji: "PL", qi: "COP", li: "NMLZ", ti: "SUB", ki: "Q", "o'": "TRANS"}, LIS.nom, LIS.tense, LIS.obl);
+  var LIS_NUM = {hes: 0, wes: 1, mes: 2, bes: 3, pes: 4, fes: 5, wex: 6, mex: 7, bex: 8, pex: 9, fex: 10, urfe: 100, yurpe: 10000, qinb: 1e8, genb: 1e16};
+  function lisNumVal(s) {   // 여러 자리 수사 한 낱말의 값 (못 읽으면 0)
+    var m = s.toLowerCase().match(/^(?:hes|wes|mes|bes|pes|fes|wex|mex|bex|pex|fex|urfe|yurpe|qinb|genb)+$/);
+    if (!m) return 0;
+    var toks = s.toLowerCase().match(/hes|wes|mes|bes|pes|fes|wex|mex|bex|pex|fex|urfe|yurpe|qinb|genb/g), val = 0, term = null;
+    if (toks.length < 2) return 0;
+    toks.forEach(function (k) {
+      var v = LIS_NUM[k];
+      if (v < 10) { if (term !== null) val += term; term = v; }
+      else if (term !== null && term < v) term *= v;
+      else { if (term !== null) val += term; term = v; }
+    });
+    return val + (term || 0);
+  }
   function lisStemGloss(s) {
     if (LIS.pron[s]) return LIS.pron[s];
     var e = LIS.lex[s];
     if (e) return e[1];
     if (LIS.loans[s]) return LIS.loans[s];
     if (LIS.derived && LIS.derived[s]) return LIS.derived[s];   // 파생 짝 (Coyuli 노래)
+    var nv = lisNumVal(s);
+    if (nv) return nv <= 255 ? C.BleasEng.linearize(new Fun("N" + nv)).replace(/[ -]+/g, "_") : String(nv);
     return "?" + s;   // 리스펠로나트에는 절대사가 없다
   }
   function lisStems(w, i, depth) {
@@ -7125,11 +7142,34 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     if (!trees.length && first) trees = first;
     return [trees, r[1]];
   }
+  // 아라비아 숫자: 문법의 수사(N1~N255)로 바꿔 읽음. 0 과 256 이상은 아직 문법에 없음
+  var NET_NUM = {1: "ona", 2: "twoe", 3: "tera", 4: "titod", 5: "pentya", 6: "siksei", 7: "sevena", 8: "eigesta", 9: "ninem", 10: "tenos", 100: "hu'ndeta"};   // 네티어 단어장 75~85·100행
+  function digitWords(text, lang) {   // → [바꾼 문장, 바꾼 것 목록, 못 바꾼 숫자 목록]
+    var done = [], bad = [];
+    var re = lang === "Eng" ? /(^|[^\w.,])(\d{1,3}(?:,\d{3})+|\d+)(?![\w]|[.,]\d)/g : /(^|[^\w.,])(\d+)(?![\d]|[.,]\d)/g;   // 인공어 입력은 숫자 뒤에 접사가 붙을 수 있음 (3ti)
+    var t = text.replace(re, function (all, pre, d) {
+      var n = parseInt(d.replace(/,/g, ""), 10), w = null;
+      if (lang === "net") w = NET_NUM[n] || null;
+      else if (n >= 1 && n <= 255) w = C["Bleas" + lang].linearize(new Fun("N" + n)).replace(/\s*&\+\s*/g, "");
+      if (!w) { bad.push(d); return all; }
+      done.push(d + " → " + w);
+      return pre + w;
+    });
+    return [t, done, bad];
+  }
+  function digitNote(cs, dw, lang) {
+    var msg = [];
+    if (dw[1].length) msg.push("숫자를 수사로 읽음: " + dw[1].join(", "));
+    if (dw[2].length) msg.push("숫자 " + dw[2].join(", ") + " — " + (lang === "net" ? "표준 네티어 수사는 아직 1~10, 100 만 옮길 수 있습니다" : "지금은 1부터 255까지만 옮길 수 있습니다 (0 과 그보다 큰 수는 아직 문법에 없음)"));
+    if (msg.length) cs.unshift(el("div", "stack", "(" + msg.join(" · ") + ")"));
+    return cs;
+  }
   function fromEnglish(text) {
     var cards = [];
-    text.trim().split(/(?<=[.?!])\s+|\n+/).filter(function (s) { return s.trim(); }).forEach(function (sent) {
+    text.trim().split(/(?<=[.?!])\s+|\n+/).filter(function (s) { return s.trim(); }).forEach(function (sent0) {
+      var dw = digitWords(sent0, "Eng"), sent = dw[0];
       NET_ENG_SENT = sent;   // 네티어 쓰기: 영어 원문의 낱말을 네티어 낱말로 바로 (cup → kasa). 관용구 풀이 전 원문
-      var cs = engSentence(sent, 0);
+      var cs = digitNote(engSentence(sent, 0), dw, "eng");
       cs.forEach(function (c) { c.dataset.sent = sent; });
       cards = cards.concat(cs);
     });
@@ -7629,7 +7669,10 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       + (selFrom.value === "auto" ? " (자동 감지)" : "");
     out.dataset.to = t;
     var al = f === "bla" ? blaAliasText(raw) : [raw, {}];   // 시트에 새로 들어온 블레아스어 어근
-    (f === "bla" ? fromBleas(al[0]) : f === "lis" ? fromLis(raw) : f === "net" ? fromNet(raw) : fromEnglish(raw)).forEach(function (c) { out.appendChild(c); if (f === "bla") blaAliasRestore(c, al[1]); });
+    var dwIn = f === "bla" ? digitWords(al[0], "Bla") : f === "lis" ? digitWords(raw, "Lis") : f === "net" ? digitWords(raw, "net") : null;   // 아라비아 숫자 → 수사
+    var cardsIn = f === "bla" ? fromBleas(dwIn[0]) : f === "lis" ? fromLis(dwIn[0]) : f === "net" ? fromNet(dwIn[0]) : fromEnglish(raw);
+    if (dwIn) cardsIn = digitNote(cardsIn, dwIn, f);
+    cardsIn.forEach(function (c) { out.appendChild(c); if (f === "bla") blaAliasRestore(c, al[1]); });
     // 입력 언어의 분석 줄은 도착 언어와 상관없이 보인다
     var srcCls = f === "bla" ? ".t-bla" : f === "lis" ? ".t-lis" : f === "net" ? ".t-net" : null;
     if (srcCls) out.querySelectorAll(srcCls).forEach(function (x) { if (!x.closest(".lis") || f === "lis") x.classList.add("is-src"); });
