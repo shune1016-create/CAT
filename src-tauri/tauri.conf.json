@@ -1,0 +1,75 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "CAT",
+  "mainBinaryName": "CAT",
+  "version": "0.1.0",
+  "identifier": "io.github.shune1016create.cat",
+  "build": {
+    "frontendDist": "../web"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "CAT — Conlang Automatic Translator",
+        "width": 1200,
+        "height": 820,
+        "minWidth": 380,
+        "minHeight": 500,
+        "backgroundColor": "#2b2b2e"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "CAT",
+    "shortDescription": "Conlang Automatic Translator",
+    "longDescription": "블레아스어·리스펠로나트·표준 네티어·한국어·영어 인공어 번역기",
+    "category": "Education",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "../database/cat-core.CAT": "database/cat-core.CAT"
+    },
+    "fileAssociations": [
+      {
+        "ext": ["CAT"],
+        "name": "CAT.Database",
+        "description": "CAT 언어 데이터베이스",
+        "role": "Viewer",
+        "mimeType": "application/x-cat-database"
+      }
+    ],
+    "createUpdaterArtifacts": true,
+    "windows": {
+      "nsis": {
+        "installMode": "perMachine",
+        "languages": ["Korean", "English"],
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "windows/hooks.nsh"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/shune1016-create/CAT/releases/latest/download/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDFEMkNENjZFODMxNTZDOTEKUldTUmJCV0RidFlzSFFVRWdPanUraUkrVjM3ak05VlF3YXY2QTNXWEtSWGpPQ3oycjZCNlRQWU0K",
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

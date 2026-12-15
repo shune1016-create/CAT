@@ -1,0 +1,117 @@
+# 새 버전 만들기: src-tauri/tauri.conf.json 의 version 을 올리고 커밋한 뒤 같은 이름의 태그(v0.1.1 …)를 올리면
+# Windows 설치 파일(.exe) + 자동 업데이트 파일(latest.json) + Android .apk + 데이터베이스(.CAT)가 릴리스에 올라간다.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 태그와 앱 버전이 같은지 확인
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          V=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          test "v$V" = "${GITHUB_REF_NAME}" || { echo "태그 ${GITHUB_REF_NAME} 와 tauri.conf.json 버전 $V 이 달라요"; exit 1; }
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: v__VERSION__
+          releaseName: CAT v__VERSION__
+          releaseBody: |
+            Windows: 아래 `CAT_..._x64-setup.exe` 를 내려받아 실행하세요. 이미 설치했다면 앱이 알아서 새 버전을 알려 줘요.
+            Android: `CAT_..._android.apk` 를 휴대폰에서 내려받아 설치하세요.
+            언어 데이터베이스만 필요하면 `cat-core.CAT` 를 내려받아 더블클릭(Windows)하거나 앱의 ".CAT 가져오기"로 넣으세요.
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
+
+      - name: 데이터베이스(.CAT)도 릴리스에 올리기
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          gh release upload "v$V" database/cat-core.CAT --clobber
+
+  android:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Android NDK
+        run: |
+          sdkmanager --install "ndk;27.2.12479018" "platforms;android-34" "build-tools;34.0.0"
+          echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      - name: Android 프로젝트 만들기 + 서명 설정
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          npx tauri android init --ci
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/cat.jks"
+          cat > src-tauri/gen/android/keystore.properties <<EOF
+          storeFile=$RUNNER_TEMP/cat.jks
+          password=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=cat
+          EOF
+          python3 tools/android_signing.py src-tauri/gen/android/app/build.gradle.kts
+
+      - name: apk 빌드
+        run: npx tauri android build --apk --target aarch64 armv7 x86_64
+
+      - name: apk 를 릴리스에 올리기
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -1)
+          test -n "$APK" || { echo "apk 를 못 찾음"; find src-tauri/gen/android/app/build/outputs; exit 1; }
+          cp "$APK" "CAT_${V}_android.apk"
+          gh release upload "v$V" "CAT_${V}_android.apk" --clobber
