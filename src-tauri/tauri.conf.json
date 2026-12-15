@@ -26,7 +26,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "publisher": "CAT",
     "shortDescription": "Conlang Automatic Translator",
     "longDescription": "블레아스어·리스펠로나트·표준 네티어·한국어·영어 인공어 번역기",
@@ -43,32 +45,25 @@
     },
     "fileAssociations": [
       {
-        "ext": ["CAT"],
+        "ext": [
+          "CAT"
+        ],
         "name": "CAT.Database",
         "description": "CAT 언어 데이터베이스",
         "role": "Viewer",
         "mimeType": "application/x-cat-database"
       }
     ],
-    "createUpdaterArtifacts": true,
     "windows": {
       "nsis": {
         "installMode": "perMachine",
-        "languages": ["Korean", "English"],
+        "languages": [
+          "Korean",
+          "English"
+        ],
         "displayLanguageSelector": false,
         "installerIcon": "icons/icon.ico",
         "installerHooks": "windows/hooks.nsh"
-      }
-    }
-  },
-  "plugins": {
-    "updater": {
-      "endpoints": [
-        "https://github.com/shune1016-create/CAT/releases/latest/download/latest.json"
-      ],
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDFEMkNENjZFODMxNTZDOTEKUldTUmJCV0RidFlzSFFVRWdPanUraUkrVjM3ak05VlF3YXY2QTNXWEtSWGpPQ3oycjZCNlRQWU0K",
-      "windows": {
-        "installMode": "passive"
       }
     }
   }

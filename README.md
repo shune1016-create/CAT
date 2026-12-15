@@ -8,7 +8,8 @@
 
 - **Windows**: `CAT_x.y.z_x64-setup.exe` 를 실행 → Program Files 에 설치, 바탕화면 바로가기 생성.
   새 버전이 나오면 앱이 켜질 때 알려 주고, "지금 업데이트"를 누르면 알아서 설치하고 다시 켜져요.
-- **Android**: `CAT_x.y.z_android.apk` 를 휴대폰에서 내려받아 설치.
+- **Android**: `CAT_x.y.z_android.apk` 를 휴대폰에서 내려받아 설치. 새 버전이 나오면 앱이 알려 줘요.
+  apk 는 빌드마다 임시 서명이라, 새 apk 가 설치되지 않으면 옛 CAT 를 지우고 설치하세요.
 
 ## 언어 데이터베이스 (.CAT)
 
@@ -26,4 +27,4 @@ npm ci && npx tauri build                                    # 지금 컴퓨터�
 
 새 버전 내기: `src-tauri/tauri.conf.json`·`src-tauri/Cargo.toml`·`package.json` 의 version 을 올리고,
 커밋한 뒤 `v<버전>` 태그를 올리면 GitHub Actions(.github/workflows/release.yml)가 Windows 설치 파일, 업데이트 파일, apk, .CAT 를 릴리스에 올려요.
-필요한 시크릿: `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`.
+시크릿은 필요 없어요.

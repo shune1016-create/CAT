@@ -152,6 +152,48 @@ fn open_database_dir(app: AppHandle, state: State<AppState>) -> Result<(), Strin
         .map_err(|e| e.to_string())
 }
 
+/// GitHub 릴리스의 Windows 설치 파일을 내려받아 조용한 모드로 실행하고 앱을 닫는다.
+/// 설치 파일이 끝나면 CAT 를 다시 켠다 (/R). 관리자 확인 창(UAC)은 한 번 뜬다.
+#[tauri::command]
+async fn run_update(app: AppHandle, url: String) -> Result<(), String> {
+    const PREFIX: &str = "https://github.com/shune1016-create/CAT/releases/download/";
+    if !url.starts_with(PREFIX) || !url.to_ascii_lowercase().ends_with("-setup.exe") {
+        return Err("CAT 저장소의 설치 파일 주소가 아니에요".into());
+    }
+    if !cfg!(target_os = "windows") {
+        return Err("자동 설치는 Windows 에서만 돼요".into());
+    }
+    let resp = reqwest::get(&url).await.map_err(|e| format!("내려받지 못했어요: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("내려받지 못했어요: HTTP {}", resp.status()));
+    }
+    let bytes = resp.bytes().await.map_err(|e| format!("내려받지 못했어요: {e}"))?;
+    let name = url.rsplit('/').next().unwrap_or("CAT-setup.exe").to_string();
+    let path = std::env::temp_dir().join(name);
+    std::fs::write(&path, &bytes).map_err(|e| format!("설치 파일을 저장하지 못했어요: {e}"))?;
+    launch_installer(&path)?;
+    app.exit(0);
+    Ok(())
+}
+
+#[cfg(target_os = "windows")]
+fn launch_installer(path: &Path) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    // start 는 ShellExecute 를 써서 관리자 권한이 필요한 설치 파일도 UAC 창을 띄워 실행할 수 있다
+    std::process::Command::new("cmd")
+        .raw_arg(format!("/C start \"\" \"{}\" /P /R", path.display()))
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("설치 파일을 실행하지 못했어요: {e}"))
+}
+
+#[cfg(not(target_os = "windows"))]
+fn launch_installer(_path: &Path) -> Result<(), String> {
+    Err("자동 설치는 Windows 에서만 돼요".into())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut builder = tauri::Builder::default();
@@ -172,7 +214,6 @@ pub fn run() {
                 let _ = w.set_focus();
             }
         }));
-        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     }
 
     builder
@@ -192,7 +233,7 @@ pub fn run() {
             app.manage(state);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![app_info, load_core, install_database, take_notices, open_database_dir])
+        .invoke_handler(tauri::generate_handler![app_info, load_core, install_database, take_notices, open_database_dir, run_update])
         .run(tauri::generate_context!())
         .expect("CAT 을 시작하지 못했어요");
 }

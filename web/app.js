@@ -108,50 +108,28 @@
     return false;
   }
 
-  function checkDesktop(manual) {
-    if (!T.updater) return Promise.resolve();
-    return T.updater.check().then(function (up) {
-      if (!up) { if (manual) toast("최신 버전이에요 (v" + info.version + ")"); return; }
-      toast("새 버전 v" + up.version + " 이 나왔어요." + (up.body ? " " + up.body.split("\n")[0] : ""), {
-        stay: true,
-        actions: [{label: "지금 업데이트", run: function (t, span) {
-          t.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
-          var total = 0, got = 0;
-          span.textContent = "내려받는 중…";
-          up.downloadAndInstall(function (ev) {
-            if (ev.event === "Started") total = ev.data.contentLength || 0;
-            else if (ev.event === "Progress") {
-              got += ev.data.chunkLength;
-              if (total) span.textContent = "내려받는 중… " + Math.round(got * 100 / total) + "%";
-            } else if (ev.event === "Finished") span.textContent = "설치하는 중… 곧 다시 켜져요";
-          }).then(function () {
-            return T.process.relaunch();
-          }).catch(function (e) {
-            span.textContent = "업데이트하지 못했어요: " + e;
-          });
-        }}]
-      });
-    }).catch(function (e) {
-      if (manual) toast("업데이트를 확인하지 못했어요: " + e, {bad: true});
-    });
-  }
-
-  // Android: 앱 안에서 바로 설치할 수 없어서 GitHub 릴리스의 .apk 를 내려받게 안내
-  function checkAndroid(manual) {
+  // GitHub 릴리스 목록에서 가장 최근 버전을 보고, 지금 버전보다 높으면 알려 준다.
+  // Windows: 설치 파일을 받아 조용히 설치하고 다시 켬. Android: .apk 를 내려받게 안내.
+  function checkUpdate(manual) {
+    var android = info.platform === "android";
     return fetch("https://api.github.com/repos/" + REPO + "/releases/latest", {headers: {Accept: "application/vnd.github+json"}})
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (rel) {
-        var apk = (rel.assets || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
-        if (!apk || !newer(rel.tag_name, info.version)) { if (manual) toast("최신 버전이에요 (v" + info.version + ")"); return; }
-        toast("새 버전 " + rel.tag_name + " 이 나왔어요.", {stay: true, actions: [{label: "내려받기", run: function () {
-          T.opener.openUrl(apk.browser_download_url);
+        var want = android ? /\.apk$/i : /_x64-setup\.exe$/i;
+        var asset = (rel.assets || []).filter(function (a) { return want.test(a.name); })[0];
+        if (!asset || !newer(rel.tag_name, info.version)) { if (manual) toast("최신 버전이에요 (v" + info.version + ")"); return; }
+        var label = android ? "내려받기" : "지금 업데이트";
+        toast("새 버전 " + rel.tag_name + " 이 나왔어요.", {stay: true, actions: [{label: label, run: function (t, span) {
+          if (android) { T.opener.openUrl(asset.browser_download_url); return; }
+          t.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+          span.textContent = "새 버전을 내려받는 중… 다 받으면 설치 창이 뜨고 CAT 이 다시 켜져요.";
+          T.core.invoke("run_update", {url: asset.browser_download_url}).catch(function (e) {
+            span.textContent = "업데이트하지 못했어요: " + e;
+            t.querySelectorAll("button").forEach(function (b) { b.disabled = false; });
+          });
         }}]});
       })
       .catch(function (e) { if (manual) toast("업데이트를 확인하지 못했어요: " + e, {bad: true}); });
-  }
-
-  function checkUpdate(manual) {
-    return info.platform === "android" ? checkAndroid(manual) : checkDesktop(manual);
   }
 
   // ───── 시작 ─────

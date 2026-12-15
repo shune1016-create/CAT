@@ -1,5 +1,6 @@
 # 새 버전 만들기: src-tauri/tauri.conf.json 의 version 을 올리고 커밋한 뒤 같은 이름의 태그(v0.1.1 …)를 올리면
-# Windows 설치 파일(.exe) + 자동 업데이트 파일(latest.json) + Android .apk + 데이터베이스(.CAT)가 릴리스에 올라간다.
+# Windows 설치 파일(.exe) + Android .apk + 데이터베이스(.CAT)가 릴리스에 올라간다.
+# 앱은 GitHub 릴리스 목록(releases/latest)을 보고 새 버전을 찾는다.
 name: release
 
 on:
@@ -41,8 +42,6 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: v__VERSION__
           releaseName: CAT v__VERSION__
@@ -52,7 +51,6 @@ jobs:
             언어 데이터베이스만 필요하면 `cat-core.CAT` 를 내려받아 더블클릭(Windows)하거나 앱의 ".CAT 가져오기"로 넣으세요.
           releaseDraft: false
           prerelease: false
-          includeUpdaterJson: true
 
       - name: 데이터베이스(.CAT)도 릴리스에 올리기
         shell: bash
@@ -89,18 +87,16 @@ jobs:
 
       - run: npm ci
 
-      - name: Android 프로젝트 만들기 + 서명 설정
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      # 서명 키를 저장소에 두지 않으므로 빌드마다 새 임시 키로 서명한다.
+      # (그래서 새 apk 가 옛 apk 위에 바로 덮어 설치되지 않으면, 옛 앱을 지우고 설치해야 한다)
+      - name: Android 프로젝트 만들기 + 임시 서명 설정
         run: |
           npx tauri android init --ci
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/cat.jks"
-          cat > src-tauri/gen/android/keystore.properties <<EOF
-          storeFile=$RUNNER_TEMP/cat.jks
-          password=$ANDROID_KEYSTORE_PASSWORD
-          keyAlias=cat
-          EOF
+          PW=$(openssl rand -hex 16)
+          echo "::add-mask::$PW"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/cat.jks" -storetype PKCS12 -keyalg RSA -keysize 2048 \
+            -validity 20000 -alias cat -storepass "$PW" -keypass "$PW" -dname "CN=CAT"
+          printf 'storeFile=%s\npassword=%s\nkeyAlias=cat\n' "$RUNNER_TEMP/cat.jks" "$PW" > src-tauri/gen/android/keystore.properties
           python3 tools/android_signing.py src-tauri/gen/android/app/build.gradle.kts
 
       - name: apk 빌드
