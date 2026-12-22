@@ -3,13 +3,13 @@
 
   python3 tools/split_html.py CAT.html --version 2026.12.15
 
-- 데이터 <script type="application/json" id="d-..."> 네 개는 .CAT 데이터베이스(zip)로 뺀다.
+- 데이터 <script type="application/json" id="d-..."> 다섯 개는 .CAT 데이터베이스(zip)로 뺀다.
 - 그 뒤의 엔진 <script> 들은 type="text/cat-deferred" 로 바꿔 두고,
   web/boot.js 가 데이터베이스를 읽어 d-... 태그를 다시 만든 다음 차례대로 실행한다.
 """
 import argparse, json, re, sys, zipfile, datetime, pathlib
 
-DATA_IDS = ["d-bleas", "d-vocab", "d-gen_data", "d-words"]
+DATA_IDS = ["d-bleas", "d-vocab", "d-gen_data", "d-words", "d-tax"]
 
 def main():
     ap = argparse.ArgumentParser()
@@ -50,7 +50,7 @@ def main():
         "format": 1,
         "id": "cat-core",
         "kind": "core",
-        "name": "CAT 기본 데이터베이스 (블레아스어·리스펠로나트·표준 네티어)",
+        "name": "CAT 기본 데이터베이스 (블레아스어·리스펠로나트·표준 네티어·타크데어)",
         "version": a.version,
         "built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "files": {k: k[2:] + ".json" for k in DATA_IDS},
