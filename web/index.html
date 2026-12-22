@@ -2821,7 +2821,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     var T = this.T;
     for (var k = p + 1; k < e; k++) {
       if (/,/.test(T[k].post)) { if (k + 1 < e) continue; }
-      if (T[k].w === "ko") continue;
+      if (T[k].w === "ko" || T[k].w === "ki" && T[k + 1] && T[k + 1].n && kiN(T[k + 1].n.id)) continue;
       if ((T[k].v && !T[k].adv && (T[k].pureV || !T[k].n || T[k].v.sfx.length) || /^(pox|eu|vam)$/.test(T[k].w) || (/^(na|ga|ku)$/.test(T[k].w) && this.verbAt(k, p + 1)) || (T[k].w === "zi" && k > p + 1)) && k + 1 < e) {
         var nx = T[k + 1];
         if (/^(na|pox|eu|vam|ot|ku|pun|azi|gan|kita|domnu|muki)$/.test(nx.w) || (nx.w === "ga" && T[k].v) || SER[nx.w] && nx.w !== "azi" || (nx.w === "zi" && !(T[k + 2] && nounish(T[k + 2])))) continue;
@@ -2837,6 +2837,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       if (MARK[T[k].w] || /^(pox|eu|vam|ko)$/.test(T[k].w) || T[k].pro) return -1;
       if (T[k].pt && k + 1 < e && (nounish(T[k + 1]) || T[k + 1].w === "te")) {
         if (has(T[k].w) && T[k].n && !T[k].n.sfx.length && T[k + 1].w === "te") continue;   // 추상 명사 + te
+        if (T[k].w === "naman") continue;   // '이름'
         if (has(T[k].w) && T[k].n && !T[k].n.sfx.length && T[k - 1] && /^(te|ki)$/.test(T[k - 1].w)) continue;
         if (k === p && has(T[k].w) && T[k].n && !T[k].n.sfx.length && /n/.test(D.S[T[k].n.id]) && +D.F[T[k].n.id]) continue;
         return k;
@@ -2899,6 +2900,9 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
   P.compound = function (a, b) {   // 양도 불가 소유(병치)
     var x = this.T[b]; var o = this.T[a], oa = o.name || FN[o.w] || o.n && o.n.id >= 0 && (/^[ha]$/.test(D.A[o.n.id]) || INAL[o.n.lex]); return (!!INAL[x.n.lex] && oa || x.n.id >= 0 && D.A && D.A[x.n.id] === "l") && x.n.lex !== this.T[a].w;
   };
+  // 지식 소유 (문법 '소유': 이름·기억·글·기술 → ki). 뜻 전체로 봄. 궁정어·곤플린토 말·온타네리아 말 짝도 같음
+  var KIN = /^(이름|성명|별명|필명|호칭|기억|기억력|추억|회상|글|글자|글씨|문자|문장|기술|기예|재주|솜씨|지식|학문|상식|지혜|언어|이야기|노하우|비법)( \((궁정어|곤플린토 말|온타네리아 말|솜씨)\))?$/;
+  function kiN(id) { return id >= 0 && !!D.K[id] && KIN.test(String(D.K[id]).split(/[,;]/)[0].trim()); }
   P.verbLast = function (j, e) { return j === e - 1; };
   var INAL = {};
   "teka tapu kopu nani mimix bon apa gat deve kilu buku onbo kunu mavo dulun ipan hilex kimma olor tekit gemi govi empa kotox dopsiven ezipu mena hapa fugi hetuta tepim dogin tamavex geta manux togi sipu bi kovom hana helogon getgaku getenda eki hapave fuki fupax gilan bite egip kunongit nanama".split(" ").forEach(function (w) { INAL[w] = 1; });
@@ -3016,7 +3020,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     };
     return {m: out(M), g: out(G)};
   }
-  root.taxCore = {names: {}, init: init, prep: prep, tokenize: tokenize, Parser: Parser, rows: rows, get D() { return D; }, get BYW() { return BYW; }, KNV: function () { return {KN: KN, KV: KV, KA: KA, VI: VI}; }, heads: heads, has: has, vAnal: vAnal, nAnal: nAnal, pickPos: pickPos, INAL: INAL, SER: SER, FN: FN, MARK: MARK, CASES: CASES, normT: normT, enG: enG, isV: isV, mem: function (s) { return MEM[normT(s)]; }, MEMO: function () { return MEM; }, vowelEnd: vowelEnd};
+  root.taxCore = {names: {}, kiN: kiN, init: init, prep: prep, tokenize: tokenize, Parser: Parser, rows: rows, get D() { return D; }, get BYW() { return BYW; }, KNV: function () { return {KN: KN, KV: KV, KA: KA, VI: VI}; }, heads: heads, has: has, vAnal: vAnal, nAnal: nAnal, pickPos: pickPos, INAL: INAL, SER: SER, FN: FN, MARK: MARK, CASES: CASES, normT: normT, enG: enG, isV: isV, mem: function (s) { return MEM[normT(s)]; }, MEMO: function () { return MEM; }, vowelEnd: vowelEnd};
   if (typeof module !== "undefined" && module.exports) module.exports = root.taxCore;
 })(typeof window !== "undefined" ? window : globalThis);
 
@@ -3590,7 +3594,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     var s = [], w = word(n);
     var pre = "";
     (n.rels || []).forEach(function (f) { var p = relS(f); pre += p + " "; });
-    if (n.own) { var o = NP(n.own, null); s.push(o); if (!isInal(n)) s.push(KI.test(w) ? "ki" : "te"); }
+    if (n.own) { var o = NP(n.own, null); s.push(o); if (!isInal(n)) s.push(KI.test(w) || X.kiN(n.id) ? "ki" : "te"); }
     if (n.dem) s.push(n.dem);
     (n.mods || []).forEach(function (m) { s.push(m); });
     var sf = "", nm = null;
@@ -3802,6 +3806,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     if (cn && i && (T[i - 1].an && (T[i - 1].an.k === "num" && !T[i - 1].an.cn || T[i - 1].an.k === "det" && (typeof T[i - 1].an.d === "number" || T[i - 1].an.d === "benenca"))) && (CNT.test(cn[0]))) return {k: "cnt", j: cn[1], c: cn[0]};
     if (last && CM && /^(야|아)$/.test(CM[2]) && cp && GN.animate(cp.n) && T.slice(0, i).every(function (z) { return z.an.k === "intj"; }) && i) return {k: "n", n: cp.n, j: "야"};
     if (last && CM && !ns[0] && !vs[0] && !cp && CM[1] !== "아니" && /^(입니다|이에요|예요|이야|야|이다|입니까|이었다|였다)$/.test(CM[2]) && CM[1].length > 1) { var su = nounOf(CM[1]) || {name: GN.roman(CM[1]), id: -1, ko: CM[1], unk: 1}; return {k: "cop", n: su, p: copP(CM[2])}; }
+    if (ns[0] && !ns[0].j && /^(이름)$/.test(w)) vs = [];
     var nb = ns[0], vb = vs[0];
     if (nb && vb && nb.j === "하고" && vb.p.con === "and") nb = null;
     if (nb && vb) {
@@ -3830,6 +3835,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
   var ENS = null, PHV = {};
   function ensure() { if (ENS === X.D) return; ENS = X.D; var VI = X.KNV().VI; Object.keys(V1).concat("고프다 부르다 마르다 불다 내리다 그치다 필요하다".split(" ")).forEach(function (v) { VI.add(v); }); PHV = {}; var KV = X.KNV().KV; Object.keys(KV).forEach(function (k) { if (/ /.test(k) && KV[k][0][0] < 9) { var l = k.split(" ").pop(); if (!KV[l] && !H(V1, l)) { PHV[l] = 1; VI.add(l); } } }); }
   function parse(sent) {
+    if (!/[.?!…]\s*$/.test(sent) && /(뭐|뭘|무엇|무슨|누구|누가|어디|언제|왜|어떻게|몇)/.test(sent) && /(야|니|까|냐|어|아|해|지|요)\s*$/.test(sent)) sent = sent.trim() + "?";   // 물음표를 안 쳐도 물음
     ensure(); var T = tokens(sent.replace(/['"“”‘’«»]/g, "")), warn = [], end = (sent.match(/[.?!…]+\s*$/) || [""])[0], i;
     if (T[0] && /^신이?시여$/.test(T[0].w)) { var rs0 = T.length > 1 ? parse(sent.replace(/^\s*\S+\s*/, "")) : null; return {text: "Unde antone" + (rs0 ? ", " + rs0.text.charAt(0).toLowerCase() + rs0.text.slice(1) : "!"), warn: rs0 ? rs0.warn : []}; }
     // 붙은 숫자 단위, 띄어쓰기 다듬기
@@ -3941,7 +3947,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     });
     function build(o) {
       var f = {v: o.v, ser: o.ser, neg: o.neg, asp: o.asp, advs: [], obl: [], tadv: [], pre: []}, p = o.p, adn = !!p.adn;
-      if (o.k === "cop") { f.cop = 1; f.v = null; f.pred = flushP(Object.assign({}, o.n)); var lp0 = st[st.length - 1]; if (lp0 && lp0.n && lp0.j === "의") { st.pop(); f.pred.own = lp0.n; } else if (lp0 && lp0.n && lp0.j === "" && !FNN(lp0.n) && !TIMEW.test(lp0.n.ko || "") && !/^(hat|top)$/.test(lp0.n.w || "")) { st.pop(); f.pred.own = lp0.n; } else if (lp0 && lp0.n && /^(와|과|랑)$/.test(lp0.j)) { st.pop(); f.pred = {co: [lp0.n, f.pred], conj: "en"}; } if (f.pred.unk) { warn.push(f.pred.ko + " → " + f.pred.name); X.names[f.pred.name.toLowerCase()] = f.pred.ko; } if (o.n && o.n.w === "?") f.pred = {w: GN.num(o.n.numv), id: 0}; }
+      if (o.k === "cop") { f.cop = 1; f.v = null; f.pred = flushP(Object.assign({}, o.n)); var lp0 = st[st.length - 1]; if (lp0 && lp0.n && lp0.j === "의") { st.pop(); f.pred.own = lp0.n; } else if (lp0 && lp0.n && lp0.j === "" && !/^(kat|ken|katala|kasitom)$/.test(f.pred.w || X.D.W[f.pred.id] || "") && !FNN(lp0.n) && !TIMEW.test(lp0.n.ko || "") && !/^(hat|top)$/.test(lp0.n.w || "")) { st.pop(); f.pred.own = lp0.n; } else if (lp0 && lp0.n && /^(와|과|랑)$/.test(lp0.j)) { st.pop(); f.pred = {co: [lp0.n, f.pred], conj: "en"}; } if (f.pred.unk) { warn.push(f.pred.ko + " → " + f.pred.name); X.names[f.pred.name.toLowerCase()] = f.pred.ko; } if (o.n && o.n.w === "?") f.pred = {w: GN.num(o.n.numv), id: 0}; }
       if (false) { if (warn.indexOf(o.v.ko) < 0) warn.push(o.v.ko); }
       if (!o.v && o.k !== "cop") f.v = {w: "solpa", id: idp("solpa", /v/), ko: "하다"};
       if (o.v && o.v.light) f.obj = o.v.light;
@@ -4017,13 +4023,14 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       if (kv === "모르다") { if (f.ka || true) { f.v = wv("kita", "알다"); f.neg = !f.neg; f.ser = f.ser || []; f.negNa = 1; } }
       if (kv === "아니다") { f.cop = 1; f.neg = !f.neg; f.v = null; f.pred = subs.pop() || f.obj || tops.pop(); f.obj = null; }
       if (kv === "되다" && !o.v.light) { if (subs.length && (tops.length || subs.length > 1)) f.obj = subs.pop(); else if (subs.length && adn === false) f.obj = subs.pop(); }
+      if (f.cop && f.obj && !f.obj.own && kv !== "아니다" && subs.length + tops.length === 1) { f.obj.own = subs.pop() || tops.pop(); subs.push(f.obj); f.obj = null; }   // 너 이름 뭐야
       // 주어
       if (/^(있다|없다)$/.test(kv) && (tops.length && subs.length)) { var ow = tops.pop(); if (GN.animate(ow)) { ow.c = "la"; f.obl.unshift(ow); } else { ow.c = "la"; f.obl.unshift(ow); } f.subj = subs.pop(); }
-      else if (subs.length > 1) { var s2 = subs.pop(), own2 = subs.pop(); if (adj) { s2.own = own2; f.subj = s2; } else { f.subj = own2; if (!f.obj) f.obj = s2; } if (tops.length) f.pre.push(GN.NP(tops.pop(), null)); }
+      else if (subs.length > 1) { var s2 = subs.pop(), own2 = subs.pop(); if (adj || f.cop) { if (s2.own) f.pre.push(GN.NP(own2, null)); else s2.own = own2; f.subj = s2; } else { f.subj = own2; if (!f.obj) f.obj = s2; } if (tops.length) f.pre.push(GN.NP(tops.pop(), null)); }
       else if (tops.length && subs.length) {
         var tp0 = tops.pop(); f.subj = subs.pop();
         if (/^(좋다|싫다|필요하다|무섭다|그립다)$/.test(kv)) { f.obj = f.subj; f.subj = tp0; f.v = kv === "좋다" ? wv("azi", "좋아하다") : kv === "싫다" ? wv("siven", "싫어하다") : f.v; adj = false; }
-        else if (adj) { if (!f.subj.own) { f.subj.own = tp0; } }
+        else if (adj || f.cop) { if (!f.subj.own) { f.subj.own = tp0; } }
         else if (tr && !f.obj) f.obj = tp0; else if (GN.animate(tp0) && !tr && f.v && X.INAL[f.subj.w || X.D.W[f.subj.id]]) f.subj.own = tp0; else f.pre.push(GN.NP(tp0, null));
       }
       else f.subj = subs.pop() || tops.pop() || null;
