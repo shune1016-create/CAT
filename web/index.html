@@ -3121,7 +3121,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
   var PRO = {ma: ["I", "me", "my"], ne: ["you", "you", "your"], manu: ["we", "us", "our"], kon: ["they", "them", "their"], tovimu: ["you", "you", "your"], totumen: ["they", "them", "their"], ken: ["who", "whom", "whose"]};
   var MASS = /^(water|snow|rain|fire|food|bread|meat|rice|music|money|air|blood|love|work|information|knowledge|sand|gold|silver|iron|milk|wine|beer|tea|salt|sugar|light|sleep|time|weather|death|life|war|peace|law|earth|ice|smoke|wind|hair|grass|wood|cloth|truth|happiness|fear|anger|hope|evidence|tax|damage|.*(ness|tion|ment|ity))$/;
   function gl(a) { return a && a.id >= 0 ? X.D.G[a.id] ? X.D.G[a.id].split(",")[0].replace(/\./g, " ") : "‹" + X.heads(X.D.K[a.id])[0] + "›" : null; }
-  function noun(x) { var a = x.n, w = a ? a.lex : x.w; if (a && a.name) return a.name; if (a && a.id < 0) return a.lex; if (NG[w]) return NG[w]; if (a && a.ord) return {it: "first", duve: "second", sip: "third"}[a.lex] || gl(a) + "th"; if (a) return gl(a) || x.raw; if (x.v) { return ing(verb(x.v)); } if (X.has(x.w)) return X.enG(X.BYW[x.w][0]); return x.raw.charAt(0).toUpperCase() + x.raw.slice(1); }
+  function noun(x) { var a = x.n, w = a ? a.lex : x.w; if (a && a.name) { var plc = root.taxRender && root.taxRender.place(a.name); return plc ? plc[1] : a.name; } if (a && a.id < 0) return a.lex; if (NG[w]) return NG[w]; if (a && a.ord) return {it: "first", duve: "second", sip: "third"}[a.lex] || gl(a) + "th"; if (a) return gl(a) || x.raw; if (x.v) { return ing(verb(x.v)); } if (X.has(x.w)) return X.enG(X.BYW[x.w][0]); return x.raw.charAt(0).toUpperCase() + x.raw.slice(1); }
   function verb(a) { return VG[a.lex] || (gl(a) || a.lex).replace(/^be /, "be "); }
   var R = function () { return root.taxRender || require("./render.js"); };
   function isPro(n, T) { return n.t === "NP" && !n.co && !n.pos && !n.own && PRO[T[n.h].n ? T[n.h].n.lex : T[n.h].w] && !(n.mods || []).length; }
@@ -3272,8 +3272,14 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     var n = X.heads(X.D.K[id])[0] || "?"; return n + "하다";
   }
   var HC = {k: 15, g: 0, t: 16, d: 3, p: 17, b: 7, m: 6, n: 2, l: 5, r: 5, s: 9, z: 12, x: 18, h: 18, f: 17, v: 7, c: 14, j: 12, q: 15}, HV = {a: 0, e: 5, i: 20, o: 8, u: 13}, HF = {n: 4, m: 16, l: 8, r: -1, k: 1, g: 1, p: 17, b: 17, x: 1, t: 19, d: 19, s: -1, z: -1, f: -1, v: -1, c: -1};
+  // 잘 알려진 곳 이름: 소리대로 적은 이름 → 한국어·영어 표기, 조사는 곳으로 (에서·로)
+  var PL = null, PLS = "서울 Seoul 부산 Busan 인천 Incheon 대구 Daegu 대전 Daejeon 광주 Gwangju 울산 Ulsan 수원 Suwon 제주 Jeju 제주도 Jeju 평양 Pyongyang 도쿄 Tokyo 오사카 Osaka 교토 Kyoto 베이징 Beijing 상하이 Shanghai 홍콩 Hongkong 파리 Paris 런던 London 베를린 Berlin 로마 Rome 뉴욕 Newyork 모스크바 Moscow 한국 Korea 일본 Japan 중국 China 미국 America 영국 Britain 프랑스 France 독일 Germany 러시아 Russia 이탈리아 Italy 스페인 Spain 유럽 Europe 아시아 Asia".split(" ");
+  function place(w) {
+    var G = root.taxGen; if (!PL && G) { PL = {}; for (var i = 0; i < PLS.length; i += 2) PL[G.roman(PLS[i]).toLowerCase()] = PL[G.lat(PLS[i + 1]).toLowerCase()] = [PLS[i], PLS[i + 1]]; }
+    w = String(w || "").toLowerCase(); return PL && Object.prototype.hasOwnProperty.call(PL, w) ? PL[w] : null;
+  }
   function hangul(w) {   // 이름 옮겨 적기
-    if (X.names[w.toLowerCase()]) return X.names[w.toLowerCase()]; var s = w.toLowerCase(), o = "", i = 0;
+    if (X.names[w.toLowerCase()]) return X.names[w.toLowerCase()]; if (place(w)) return place(w)[0]; var s = w.toLowerCase(), o = "", i = 0;
     while (i < s.length) {
       var c = 11; if (!(s[i] in HV)) { if (HC[s[i]] == null) return w; if (s[i + 1] in HV) { c = HC[s[i]]; i++; } else { o += String.fromCharCode(0xac00 + HC[s[i]] * 588 + 18 * 28); i++; continue; } }
       if (!(s[i] in HV)) return w;
@@ -3342,11 +3348,11 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
   var TW = /^(어제|오늘|내일|모레|그제|그저께|지금|이제|아침|저녁|밤|낮|새벽|올해|작년|내년|매일|날마다|오늘날|방금|나중|요즘|언제)$/;
   function timeN(n, T) { if (n.t !== "NP" || n.co || n.pos || n.own || caseOf(n, T)) return null; var h = T[n.h]; if (!h.n && !X.has(h.w)) return null; var k = knoun(h, h.n); return TW.test(k) ? k : null; }
   function obl(n, T, st) {
-    var c = caseOf(n, T), s = NPk(n, T), h = T[n.h], a = /^[ha]$/.test(anim(h.n ? h.n.id : -1)) || h.name || /^(나|너|우리|그|누구)$/.test(s), v = st.kv, r;
+    var c = caseOf(n, T), s = NPk(n, T), h = T[n.h], a = /^[ha]$/.test(anim(h.n ? h.n.id : -1)) || h.name && !place(h.n && h.n.name) || /^(나|너|우리|그|누구)$/.test(s), v = st.kv, r;
     if (c === "LOC") {
       if (n.rel && n.rel[0].t === "REL" && TLOC[h.n ? h.n.lex : ""]) { var z = {itom: "때", onbon: "동안", fukin: "후에", nanix: "전에"}[h.n.lex]; return relTime(n, T, h.n.lex, z); }
       if (h.w === "kukuda") return "옛날에";
-      r = a ? s + (v === "있다" || v === "없다" ? "에게" : "에게") : /^(여기|거기|저기|어디)$/.test(s) ? s + (st.stat || /가다|오다/.test(v) ? "" : "서") : s + (st.stat || TIME.test(s) || /^(가다|오다|두다|놓다|앉다|눕다|살다|서다|남다|심다|묻다|넣다|쓰다|걸다|붙이다|들어가다|숨다|있다|없다)$/.test(v) ? "에" : "에서");
+      r = a && (!h.name || /^(있다|없다)$/.test(v)) ? s + "에게" : /^(여기|거기|저기|어디)$/.test(s) ? s + (st.stat || /가다|오다/.test(v) ? "" : "서") : s + (st.stat || TIME.test(s) || /^(가다|오다|두다|놓다|앉다|눕다|살다|서다|남다|심다|묻다|넣다|쓰다|걸다|붙이다|들어가다|숨다|있다|없다)$/.test(v) ? "에" : "에서");
     }
     else if (c === "ALL") { if (n.rel && h.n && h.n.lex === "itom") return relTime(n, T, "itomnix", "때까지"); r = a || v === "주다" || /(^| )bin$/.test(st.ser || "") ? s + "에게" : js(s, "로"); }
     else if (c === "ABL") { if (st.adj) r = /^모두|^모든/.test(s) ? "가장" : s + "보다"; else r = a ? s + "에게서" : s + "에서"; }
@@ -3560,7 +3566,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     });
     return r;
   }
-  root.taxRender = {hangul: hangul, render: render, pron: pron, nuance: nuance, numVal: numVal, NUMV: NUMV, INTR: INTR, kverb: kverb, knoun: knoun, caseOf: caseOf, anim: anim, isAdj: isAdj, lastSfx: lastSfx, timeN: timeN};
+  root.taxRender = {hangul: hangul, place: place, render: render, pron: pron, nuance: nuance, numVal: numVal, NUMV: NUMV, INTR: INTR, kverb: kverb, knoun: knoun, caseOf: caseOf, anim: anim, isAdj: isAdj, lastSfx: lastSfx, timeN: timeN};
   if (typeof module !== "undefined" && module.exports) module.exports = root.taxRender;
 })(typeof window !== "undefined" ? window : globalThis);
 
