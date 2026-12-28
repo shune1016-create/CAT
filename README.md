@@ -1,6 +1,6 @@
 # CAT — Conlang Automatic Translator (앱)
 
-블레아스어 · 리스펠로나트 · 표준 네티어 · 한국어 · 영어 번역기 CAT 의 Windows / Android 앱.
+블레아스어 · 리스펠로나트 · 표준 네티어 · 타크데어 · 한국어 · 영어 번역기 CAT 의 Windows / Android 앱.
 
 ## 설치
 
