@@ -256,7 +256,9 @@ details.scope ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 4px
 #out.hide-lis .t-lis:not(.is-src),
 #out.hide-net .t-neto:not(.is-src),
 #out.hide-tax .t-taxo:not(.is-src),
-#out.hide-bla.hide-lis .t-bla-note:not(.is-src) { display: none; }
+#out.hide-bla.hide-lis .t-bla-note:not(.is-src),
+#out.hide-bla.hide-lis.hide-net .t-piv,
+#out.hide-bla.hide-lis.hide-net.hide-kor .t-pivk { display: none; }
 .tos { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
 .tos button { font: inherit; font-size: 13px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line, #8884); background: transparent; color: inherit; cursor: pointer; opacity: .6; }
 .tos button[aria-pressed="true"] { opacity: 1; border-color: currentColor; font-weight: 600; }
@@ -2671,6 +2673,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       var o = st.match(/^(.+?)(am|m)$/); if (o && !has(st) && has(o[1]) && D.S[BYW[o[1]][0]] === "u") r.push({st: st, lex: o[1], ord: 1, sfx: sfx, k: "n", p: 1, id: BYW[o[1]][0]});
     };
     var pm = w.match(/^(ma|ne|manu|kon)(la|nix|gon|tex|gem|pik)$/); if (pm && pm[1] !== "kon") return [{st: pm[1], lex: pm[1], sfx: [[pm[2], CASES[pm[2]] || "only"]], k: "n", p: 0, id: pickPos(pm[1], /p/)}];
+    if (w === "kola") return [{st: "ko", lex: "ko", sfx: [["la", "LOC"]], k: "n", p: 0, id: pickPos("ko", /p/)}];   // '엄폐'보다 그것-에
     go(w, []);
     var re = /^(.+?)(mi|it)?(la|da|nix|gon|tex|gem)?(pik)?(ne)?$/;
     var tails = [["ne", "VOC"], ["pik", "only"], ["la", "LOC"], ["da", "LOC"], ["nix", "ALL"], ["gon", "ABL"], ["tex", "INS"], ["gem", "COM"], ["mi", "PL"], ["it", "SGV"]];
@@ -2788,6 +2791,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       e = k; if (s.modNegI != null && s.modNegI < e) e = s.modNegI;
       if (s.modNegI === s.v[0] - 1) e = s.modNegI;
     }
+    if (s.v && T[s.v[0]].v && /^(kita|kavam|dasjie|tugux|hato)$/.test(T[s.v[0]].v.lex)) for (var kq = i; kq + 1 < e; kq++) if (T[kq].w === "ka" && !MARK[T[kq + 1].w]) { T[kq].embQ = 1; break; }   // 내포 의문의 ka
     // 가운데: 논항과 vP 표지
     this.args(s, i, e, o);
     s.e = e;
@@ -2805,6 +2809,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       a = {t: "NP", i: n.num[0], j: n.j, h: n.num[0], mods: []}; T[n.num[0]].role = "n"; delete n.num; n.j = a.i; L.items.splice(k + 1, 0, a);
     }
   };
+  function caseNP(T, n) { var a = T[n.h].n; return !!a && a.sfx.some(function (f) { return CASES[f[0]]; }); }
   P.args = function (s, i, e, o) {
     var T = this.T, p = i, lev = {items: [], m: null}; s.lev = [lev]; var start = i;
     while (p < e) {
@@ -2814,19 +2819,22 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       if (T[p].pro) { lev.items.push({t: "NP", i: p, j: p + 1, h: p}); lev.m = "ar"; lev.mI = p; lev.fuse = 1; T[p].role = "pro"; lev = {items: [], m: null}; s.lev.push(lev); p++; start = p; continue; }
       // 인용·내포절: … vam/pox + 동사
       var r = this.item(p, e, start);
+      if (r.t === "NP" && r.j < e && T[r.j].w === "naden" && !caseNP(T, r)) { T[r.j].role = "v"; r = {t: "ADV", wo: 1, np: r, i: r.i, j: r.j + 1, h: r.j}; }   // X naden V = X 없이 V
       lev.items.push(r); p = r.j;
     }
   };
-  P.relEnd = function (p, e) {   // ko 관계절의 끝: 동사 덩이 뒤에 명사가 오는 첫 자리
+  P.relEnd = function (p, e) { var r = this.relScan(p, e, true); return r > 0 ? r : this.relScan(p, e, false); };
+  P.relScan = function (p, e, nest) {   // ko 관계절의 끝: 동사 덩이 뒤에 명사가 오는 첫 자리
     var T = this.T;
     for (var k = p + 1; k < e; k++) {
       if (/,/.test(T[k].post)) { if (k + 1 < e) continue; }
+      if (nest && T[k].w === "ko") { var ie = this.relEnd(k, e); if (ie > 0) { k = ie - 1; while (T[k + 1].adj && !T[k + 1].v.sfx.length && k + 2 < e && nounish(T[k + 2])) k++; continue; } }   // 안에 든 관계절은 통째로 건너뜀
       if (T[k].w === "ko" || T[k].w === "ki" && T[k + 1] && T[k + 1].n && kiN(T[k + 1].n.id)) continue;
       if ((T[k].v && !T[k].adv && (T[k].pureV || !T[k].n || T[k].v.sfx.length) || /^(pox|eu|vam)$/.test(T[k].w) || (/^(na|ga|ku)$/.test(T[k].w) && this.verbAt(k, p + 1)) || (T[k].w === "zi" && k > p + 1)) && k + 1 < e) {
         var nx = T[k + 1];
         if (/^(na|pox|eu|vam|ot|ku|pun|azi|gan|kita|domnu|muki)$/.test(nx.w) || (nx.w === "ga" && T[k].v) || SER[nx.w] && nx.w !== "azi" || (nx.w === "zi" && !(T[k + 2] && nounish(T[k + 2])))) continue;
         if (T[k].adj && !T[k].v.sfx.length && nounish(nx) && k === p + 1) continue;
-        if (nounish(nx) && !nx.pureV) return k + 1;
+        if (nounish(nx) && !nx.pureV || nx.adj && /^(den|naden|pox)$/.test(T[k].w) && k + 2 < e && nounish(T[k + 2]) && !T[k + 2].pureV) return k + 1;
       }
     }
     return -1;
@@ -2908,6 +2916,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
   "teka tapu kopu nani mimix bon apa gat deve kilu buku onbo kunu mavo dulun ipan hilex kimma olor tekit gemi govi empa kotox dopsiven ezipu mena hapa fugi hetuta tepim dogin tamavex geta manux togi sipu bi kovom hana helogon getgaku getenda eki hapave fuki fupax gilan bite egip kunongit nanama".split(" ").forEach(function (w) { INAL[w] = 1; });
   // ---------- 괄호 글로싱 (문법 '글로싱 규칙') ----------
   function glossOf(x, a) {
+    if (x.embQ) return "Q"; if (x.w === "pox") return "DIR";
     if (!a) return x.unk ? x.raw : x.w;
     if (a.ord) return ({itam: "first", duvem: "second", sipam: "third"})[a.st] || enG(a.id) + ".ORD";
     var w = a.lex;
@@ -2927,6 +2936,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     var open = function (i, b) { T[i].o = b + T[i].o; }, close = function (j, b) { T[j].c += b; };
     var visNP = function (n) {
       if (n.t === "S") return visS(n);
+      if (n.wo) { visNP(n.np); return; }
       (n.rel || []).slice().reverse().forEach(function (r) {
         visS(r.s);
         if (r.t === "REL") { T[r.i].isRel = 1; T[r.i].br = 1; close(r.j - 1, "]"); }
@@ -2978,6 +2988,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     if (x.role === "conj" || (x.role === "foc" && w === "en")) return [w, x.role === "conj" ? (w === "en" ? "and" : "or") : "also"];
     if (x.role === "foc") return [w, w === "enen" ? "even" : "at.last"];
     a = x.role === "pt" ? x.pt : (x.role === "v" || x.role === "cop" ? x.v || x.n : x.role === "mod" || x.role === "adv" ? (x.v && !x.v.sfx.length ? x.v : x.n) : x.n || x.v) || x.n || x.v;
+    if (w === "pox") return [w, "DIR"];
     if (!a) return [x.unk ? x.raw : w, x.unk ? x.raw : (has(w) ? enG(BYW[w][0]) : w)];
     if (a.neg1) { m = "{na-den}"; g = "{NEG-exist}"; if (x.role === "pt") return [m, g, "un", "PTCP"]; return [m, g]; }
     return {a: a, st: a.st, gl: glossOf(x, a)};
@@ -3128,9 +3139,10 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
   function noun(x) { var a = x.n, w = a ? a.lex : x.w; if (a && a.name) { var plc = root.taxRender && root.taxRender.place(a.name); return plc ? plc[1] : a.name; } if (a && a.id < 0) return a.lex; if (NG[w]) return NG[w]; if (a && a.ord) return {it: "first", duve: "second", sip: "third"}[a.lex] || gl(a) + "th"; if (a) return gl(a) || x.raw; if (x.v) { return ing(verb(x.v)); } if (X.has(x.w)) return X.enG(X.BYW[x.w][0]); return x.raw.charAt(0).toUpperCase() + x.raw.slice(1); }
   function verb(a) { return VG[a.lex] || (gl(a) || a.lex).replace(/^be /, "be "); }
   var R = function () { return root.taxRender || require("./render.js"); };
+  function advN(n, T) { return n.wo ? "without " + NP(n.np, T, 0) : adv(T[n.i]); }
   function isPro(n, T) { return n.t === "NP" && !n.co && !n.pos && !n.own && PRO[T[n.h].n ? T[n.h].n.lex : T[n.h].w] && !(n.mods || []).length; }
   function NP(n, T, k) {   // k: 0 주격 1 목적격
-    if (n.t !== "NP") return n.t === "ADV" ? adv(T[n.i]) : noun(T[n.i]);
+    if (n.t !== "NP") return n.t === "ADV" ? advN(n, T) : noun(T[n.i]);
     var rel = (n.rel || []).map(function (r) { return relE(r, n, T); }).join(" "), s, sf = R().lastSfx(n, T).map(function (f) { return f[1]; });
     if (n.co) return NP(n.co[0], T, k) + (n.cj != null && T[n.cj].w === "bo" ? " or " : n.cj == null ? ", " : " and ") + NP(n.co[1], T, k) + (rel ? " " + rel : "");
     if (n.pos || n.bare) {
@@ -3175,7 +3187,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     var st = {adj: adj}, cs = function (n) { return R().caseOf(n, T); };
     lv.forEach(function (l, li) { l.items.forEach(function (n) {
       if (R().timeN(n, T)) { advs.push(NP(n, T, 1).replace(/^the (?=yesterday|today|tomorrow|now)/, "").replace(/^the (morning|evening)/, "in the $1").replace(/^the (night)/, "at $1")); return; }
-      if (n.t === "ADV") advs.push(adv(T[n.i])); else if (n.t === "V") advs.push(ing(verb(T[n.i].v)));
+      if (n.t === "ADV") advs.push(advN(n, T)); else if (n.t === "V") advs.push(ing(verb(T[n.i].v)));
       else if (cs(n)) obs.push(obl(n, T, st));
       else if (marked && li === 0) sn = n; else if (marked && li < lv.length - 1) causee = n; else objs.push(n);
     }); });
@@ -3190,7 +3202,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     var fo = function (n, t) { var l = R().lastSfx(n, T).some(function (f) { return f[1] === "only"; }); return (l ? "only " : n.foc != null ? "even " : "") + t; };
     if (sn) subj = fo(sn, NP(sn, T, 0));
     var imp = marked && !o.inh && !(a && a.sfx.some(function (f) { return f[0] === "pox"; })) && !sn && !subj && !s.cp && !s.tp && /^(ar|nar)$/.test(mk) && !o.rel;
-    if (!s.v) return [subj].concat(lv[0].items.map(function (n) { return n.t === "NP" && !cs(n) ? NP(n, T, 0) : n.t === "NP" ? obl(n, T, st) : adv(T[n.i]); })).filter(Boolean).filter(function (z, i, q2) { return q2.indexOf(z) === i; }).join(" ");
+    if (!s.v) return [subj].concat(lv[0].items.map(function (n) { return n.t === "NP" && !cs(n) ? NP(n, T, 0) : n.t === "NP" ? obl(n, T, st) : advN(n, T); })).filter(Boolean).filter(function (z, i, q2) { return q2.indexOf(z) === i; }).join(" ");
     if (!subj && !imp && !o.gapS && !o.rel) subj = a && a.lex === "den" ? "there" : cop || adj ? "(it)" : s.cp === "kun" || /\?/.test(o.end || "") ? "(you)" : "(they)";
     var ex = a && a.lex === "den" && !(a.neg1 && 0), there = false;
     if (ex && sn && !marked && (sn.own || sn.pos || sn.bare || (sn.mods || []).some(function (m) { return /^(zi|ko|kon)$/.test(T[m].w); }) || s.cp === "kun" && obs.concat(advs).some(function (z) { return z === "where"; }) || isPro(sn, T) || T[sn.h].name || /^[ha]$/.test(R().anim(T[sn.h].n ? T[sn.h].n.id : -1)) && obs.concat(advs).length)) ex = "be"; else if (ex && subj && subj !== "there" && !marked) { objs.unshift(sn); subj = "there"; there = true; }
@@ -3319,7 +3331,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
   function lastSfx(n, T) { var x = T[n.j - 1]; if (x.role === "foc") x = T[n.j - 2]; return (x && x.n && x.n.sfx) || []; }
   function caseOf(n, T) { var s = lastSfx(n, T).filter(function (f) { return X.CASES[f[0]]; })[0]; return s ? s[1] : null; }
   function NPk(n, T, bareMark) {   // 조사 없는 명사구
-    if (n.t !== "NP") return n.t === "ADV" ? advK(T[n.i]) : T[n.i].raw;
+    if (n.t !== "NP") return n.t === "ADV" ? advN(n, T) : T[n.i].raw;
     var pre = (n.rel || []).map(function (r) { return Sk(r.s, T, {adn: 1, head: n}); }).join(" ");
     if (pre) pre += " ";
     if (n.co) return pre + (n.cj != null && T[n.cj].w === "bo" ? NPk(n.co[0], T) + " 또는 " : (n.cj == null ? NPk(n.co[0], T) + ", " : js(NPk(n.co[0], T), "과") + " ")) + NPk(n.co[1], T);
@@ -3342,6 +3354,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     return pre + s + kn;
   }
   var ADVK = {빠르다: "빠르게", 많다: "많이", 같다: "똑같이"};
+  function advN(n, T, st) { return n.wo ? NPk(n.np, T) + " 없이" : advK(T[n.i], st); }
   function advK(x, st) { if (x.w === "hat" && st && !st.stat) return "여기서"; if (x.w === "top" && st && !st.stat) return "거기서"; if (KADV[x.w]) return KADV[x.w]; if (x.adv || !x.v) { var ids = X.BYW[x.w] || []; var i = X.pickPos(x.w, /d|c/); return i >= 0 ? KNOUN[x.w] || X.heads(X.D.K[i])[0] : x.raw; } var v = kverb(x.v.id, x.v.lex); return ADVK[v] || cj(v, "게"); }
   function isAdj(v) { return X.D.S[v.id] === "a" || /^(있다|없다)$/.test(kverb(v.id, v.lex)); }
   function foc(n, T, s, mark) {   // 초점과 조사
@@ -3388,16 +3401,16 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     if (s.v) st.ser = s.v.map(function (q) { return T[q].v ? T[q].v.lex : ""; }).join(" ");
     if (nM) {
       var bare = ag.items.filter(function (n) { return n.t === "NP" && !caseOf(n, T) && !isT(n); });
-      ag.items.forEach(function (n) { if (n.t === "ADV") lead.push(advK(T[n.i], st)); else if (isT(n)) lead.push(NPk(n, T)); else if (n.t === "V") lead.push(T[n.i].raw); else if (caseOf(n, T)) lead.push(obl(n, T, st)); else if (bare.length === 2 && n === bare[0] && anim(T[n.h].n ? T[n.h].n.id : -1) === "h") lead.push(NPk(n, T)); else { lead.push(npS(n, n === bare[bare.length - 1] ? sub : "은")); hasAg = true; } });
+      ag.items.forEach(function (n) { if (n.t === "ADV") lead.push(advN(n, T, st)); else if (isT(n)) lead.push(NPk(n, T)); else if (n.t === "V") lead.push(T[n.i].raw); else if (caseOf(n, T)) lead.push(obl(n, T, st)); else if (bare.length === 2 && n === bare[0] && anim(T[n.h].n ? T[n.h].n.id : -1) === "h") lead.push(NPk(n, T)); else { lead.push(npS(n, n === bare[bare.length - 1] ? sub : "은")); hasAg = true; } });
       if (!bare.length && !s.cp && !o.adn && !o.sub && (ag.m === "ar" || ag.m === "nar") && !s.tp && !s.vNegI && !o.inh) imp = true;
       if (bare.length === 1 && /^(manu|manur)$/.test(T[bare[0].h].w) && !s.cp && !s.tp && !o.adn && o.end === "!") o.hort = 1;
     }
     var mids = lv.slice(1, -1), causee = null;
-    mids.forEach(function (l) { l.items.forEach(function (n) { if (isT(n)) core.push(NPk(n, T)); else if (n.t === "NP" && !caseOf(n, T)) { causee = l.m; core.push(NPk(n, T) + (/^[ha]$/.test(anim(T[n.h].n ? T[n.h].n.id : -1)) || isSubPro(n) ? "에게" : "에")); } else core.push(n.t === "ADV" ? advK(T[n.i]) : obl(n, T, st)); }); });
+    mids.forEach(function (l) { l.items.forEach(function (n) { if (isT(n)) core.push(NPk(n, T)); else if (n.t === "NP" && !caseOf(n, T)) { causee = l.m; core.push(NPk(n, T) + (/^[ha]$/.test(anim(T[n.h].n ? T[n.h].n.id : -1)) || isSubPro(n) ? "에게" : "에")); } else core.push(n.t === "ADV" ? advN(n, T) : obl(n, T, st)); }); });
     var its = nM ? last.items : lv[0].items, nps = its.filter(function (n) { return n.t === "NP" && !caseOf(n, T) && !isT(n); }), passive = false;
     var k = 0;
     its.forEach(function (n) {
-      if (n.t === "ADV") { core.push(advK(T[n.i], st)); return; }
+      if (n.t === "ADV") { core.push(advN(n, T, st)); return; }
       if (isT(n)) { core.unshift(NPk(n, T)); return; }
       if (n.t === "V") { core.push(cj(kverb(T[n.i].v.id, T[n.i].v.lex), "아")); return; }
       if (caseOf(n, T)) { core.push(obl(n, T, st)); return; }
@@ -3416,7 +3429,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       }
       core.push(foc(n, T, NPk(n, T), /^(되다|아니다|필요하다)$/.test(kv) ? "이" : "을"));
     });
-    if (!s.v) return lv.length === 1 ? lv[0].items.map(function (n) { return n.t === "NP" && (!caseOf(n, T)) ? foc(n, T, NPk(n, T), null) : n.t === "NP" ? obl(n, T, st) : advK(T[n.i], st); }).join(", ").replace(/, (?=[^,]*(에|에서|로|게)$)/, " ") : lead.concat(core.map(function (c) { return c.cop || c; })).join(" ");
+    if (!s.v) return lv.length === 1 ? lv[0].items.map(function (n) { return n.t === "NP" && (!caseOf(n, T)) ? foc(n, T, NPk(n, T), null) : n.t === "NP" ? obl(n, T, st) : advN(n, T, st); }).join(", ").replace(/, (?=[^,]*(에|에서|로|게)$)/, " ") : lead.concat(core.map(function (c) { return c.cop || c; })).join(" ");
     if (passive) { kv = PASS[kv] || (/하다$/.test(kv) ? kv.replace(/하다$/, "되다") : cj(kv, "아") + "지다"); if (/주어지다/.test(kv)) kv = "주어지다"; adj = false; }
     var cop = core.filter(function (c) { return c.cop; })[0]; if (cop) core.splice(core.indexOf(cop), 1);
     if (a && a.lex === "bex" && !passive && [].concat.apply([], lv.map(function (l) { return l.items; })).some(function (n) { return n.t === "NP" && !caseOf(n, T) && (/^[ha]$/.test(anim(T[n.h].n ? T[n.h].n.id : -1)) || isSubPro(n) || T[n.h].name); })) kv = "죽다";
@@ -3499,7 +3512,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
         var con = !cond && /,/.test(endp) && !lastS && !p.segs.slice(n + 1, n + 2).some(function (z) { return z.k === "conj"; });
         var o = {end: lastS ? full : ".", cond: cond, con: con && g.k === "S", inh: prevS && !S.cp && !cond};
         var qi = quoteSplit(T, S), kaI = -1;
-        for (var z = S.i + 1; z < S.j; z++) if (T[z].w === "ka" && T[z - 1] && X.MARK[T[z - 1].w] && !(T[z + 1] && X.MARK[T[z + 1].w])) kaI = z;
+        for (var z = S.i + 1; z < S.j; z++) if (T[z].w === "ka" && T[z - 1] && kaI < 0 && z + 1 < S.e && (X.MARK[T[z - 1].w] || S.v && T[S.v[0]].v && /^(kita|kavam|dasjie|tugux|hato)$/.test(T[S.v[0]].v.lex)) && !(T[z + 1] && (X.MARK[T[z + 1].w] || /^(pox|eu|vam|ot|ku|pun|un)$/.test(T[z + 1].w)))) kaI = z;
         if (qi > 0) { var R = embed(g, T, S, qi, "quo", o); k = R[0]; e = R[1]; }
         else if (kaI > 0) { var R2 = embedKa(g, T, S, kaI, o); k = R2[0]; e = R2[1]; }
         else { k = Sk(S, T, o); try { e = root.taxEn.S(S, T, o); } catch (er) { e = ""; } if (cond) e = "if " + e; }
@@ -3519,13 +3532,13 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     var outT = T.slice(0, agEnd).concat(T.slice(qi)), op = new X.Parser(outT), OS = op.S(0, outT.length);
     var ki = Sk(IS, inner.T, {quo: 1, sub: 1}), ei = root.taxEn.S(IS, inner.T, {});
     var ob = Sk(OS, outT, o), last = ob.split(" "), eo = root.taxEn.S(OS, outT, o);
-    var v = last.pop(); return [last.concat([ki, v]).join(" "), eo + " that " + ei];
+    var v = last.pop(); if (/^있/.test(v) && /고$/.test(last[last.length - 1] || "")) v = last.pop() + " " + v; return [last.concat([ki, v]).join(" "), eo + " that " + ei];
   }
   function embedKa(g, T, S, ka, o) {
     var e = S.v ? (S.modNegI != null && S.modNegI < S.v[0] ? S.modNegI : S.v[0]) : S.e; if (e <= ka + 1) return [Sk(S, T, o), root.taxEn.S(S, T, o)];
     if (S.v && S.v.length > 1 && T[S.v[S.v.length - 1]].w === "kita") { e = S.v[S.v.length - 1]; if (T[e - 1].w === "na") e--; }
     var inner = sub(T, ka + 1, e), IS = inner.S(0, e - ka - 1), outT = T.slice(0, ka).concat(T.slice(e)), op = new X.Parser(outT), OS = op.S(0, outT.length);
-    var ki = Sk(IS, inner.T, {nom: 1, sub: 1}), ob = Sk(OS, outT, o).split(" "), v = ob.pop(), wh = inner.T.some(function (t) { return /^(katala|ken|kat|kasitom|katazi|katonit)$/.test(t.w); });
+    var ki = Sk(IS, inner.T, {nom: 1, sub: 1}), ob = Sk(OS, outT, o).split(" "), v = ob.pop(); if (/^있/.test(v) && /고$/.test(ob[ob.length - 1] || "")) v = ob.pop() + " " + v; var wh = inner.T.some(function (t) { return /^(katala|ken|kat|kasitom|katazi|katonit)$/.test(t.w); });
     return [ob.concat([ki, v]).join(" "), root.taxEn.S(OS, outT, o) + (wh ? " " : " whether ") + root.taxEn.S(IS, inner.T, {whf: 1})];
   }
   function vocK(T) { var u = T[0].w === "unde", x = T[u ? 1 : 0]; if (!x) return T[0].raw; var pl = x.n && x.n.sfx.some(function (f) { return f[1] === "PL"; }), n = knoun(x, x.n) + (pl ? "들" : ""); if (u) return js(n, "이").replace(/[이가]$/, "") + (KM.hasJong(n) ? "이시여" : "시여"); return js(n, "아"); }
@@ -3668,11 +3681,12 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     (f.tadv || []).forEach(function (z) { a.push(typeof z === "string" ? z : NP(z, z.c)); });
     var emb = function (g) { return body(Object.assign({}, g, {cp: null}, g.subj ? {} : {gapMk: ""})); };
     if (f.quo) { a.push(emb(f.quo)); a.push("vam"); }
-    if (f.ka) { a.push("ka"); a.push(emb(f.ka)); }
     if (f.obj) a.push(NP(f.obj, null));
     if (f.obj2) a.push(NP(f.obj2, null));
     (f.obl || []).forEach(function (z) { a.push(NP(z, z.c)); });
+    (f.wo || []).forEach(function (z) { a.push(z); });   // without X = X naden (시트 "Vojakda naden kosnex ga" 군말 없이 가겠습니다)
     (f.advs || []).forEach(function (z) { a.push(z); });
+    if (f.ka) { a.push("ka"); a.push(emb(f.ka)); }   // 내포 의문은 동사 바로 앞 (ka tamon katala masi pox kita)
     if (f.pred) a.push(NP(f.pred, null));
     if (f.pt) a.push(fuse(f.v.w || W(f.v.id), "un")); else a.push(V(f));
     return a.filter(Boolean).join(" ");
@@ -3705,7 +3719,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       if (f.time && f.time.length || f.purp) f.bare = 1;
       s = clause(f);
       if (c.conj) s = c.conj + " " + s;
-      out += (i ? ", " : "") + s;
+      out += (i ? (fs[i - 1].f.colon ? ": " : ", ") : "") + s;
     });
     var m = (fs[n - 1].f.mood || "decl"); m = fs.some(function (c) { return !c.cond && c.f.mood === "q"; }) ? "q" : m;
     out = out.replace(/\bka un\b/g, "kun").replace(/\s+/g, " ").trim();
@@ -4086,22 +4100,22 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
   var POSS = {my: "ma", your: "ne", our: "manu", his: "kon", her: "kon", its: "ko", their: "totumen", whose: "ken"};
   var QT = {all: "bumax", every: "bumax", each: "bumax", many: "gopa", much: "gopa", few: "buzit", some: "guzimbam", another: "date", other: "date", several: "guzimbam", any: "bulutku", which: "kezi", what: "kat", no: "NO"};
   var NW = {one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100, thousand: 1000};
-  var AV = {very: "topen", really: "topen", too: "naknia", so: "topen", quickly: "nukax", fast: "nukax", slowly: "nunda", "a lot": "nuksele", much: "nuksele", always: "bomer", often: "navavo", sometimes: "gumzit", again: "meko", still: "nopimon", yet: "nopimon", already: "dupu", now: "zitom", soon: "mivo", together: "gagem", here: "hat", there: "top", well: "hoxne", yesterday: "T:kukitom", today: "T:jitom", tomorrow: "T:gaitom", tonight: "T:jitom", also: "ALSO", never: "NEVER", just: "", only: "ONLY", more: "met", accidentally: "GEN", home: "HOME", onceupon: "T:kukuda", alone: "dutpomgo", everywhere: "", please: "", maybe: "", now: "zitom", "right now": "zitom", once: "it meko", twice: "duve meko", even: "", away: "", outside: "hixda", inside: "alada", then: "", quite: "topen"};
-  var PR = {in: "la", at: "la", on: "la", to: "nix", into: "nix", onto: "nix", from: "gon", with: "gem", by: "tex", for: "nix", than: "gon", about: "la", of: "OF", under: "R:bet", behind: "R:fukin", before: "R:nanix", after: "R:fukin", near: "R:dolu", beside: "R:dolu", above: "R:haluka", over: "R:haluka", inside: "R:ala", outside: "R:hix", until: "nix", without: "NO", like: "COMP", during: "la", through: "la"};
+  var AV = {very: "topen", really: "topen", too: "naknia", so: "topen", quickly: "nukax", fast: "nukax", slowly: "nunda", "a lot": "nuksele", much: "nuksele", always: "bomer", often: "navavo", sometimes: "gumzit", again: "meko", still: "nopimon", yet: "nopimon", already: "dupu", now: "zitom", soon: "mivo", together: "gagem", here: "hat", there: "top", well: "hoxne", yesterday: "T:kukitom", today: "T:jitom", tomorrow: "T:gaitom", tonight: "T:jitom", also: "ALSO", never: "NEVER", just: "", only: "ONLY", more: "met", accidentally: "GEN", home: "HOME", onceupon: "T:kukuda", alone: "dutpomgo", everywhere: "", please: "", maybe: "", now: "zitom", "right now": "zitom", once_or_twice: "gumzit", as_well_as_can: "hoxne", once: "it meko", twice: "duve meko", even: "", away: "", outside: "hixda", inside: "alada", then: "", quite: "topen"};
+  var PR = {in: "la", at: "la", on: "la", to: "nix", into: "nix", onto: "nix", from: "gon", with: "gem", by: "tex", for: "nix", than: "gon", about: "la", of: "OF", under: "R:bet", behind: "R:fukin", before: "R:nanix", after: "R:fukin", near: "R:dolu", beside: "R:dolu", instead_of: "R:gutoxgin", because_of: "tex", above: "R:haluka", over: "R:haluka", inside: "R:ala", outside: "R:hix", until: "nix", without: "NO", like: "COMP", during: "la", through: "la"};
   var INTJ = {hello: "kome", hi: "kome", hey: "demni", yes: "ginan", yeah: "ginan", no: "nizivin", thanks: "nugor", okay: "gule", ok: "gule", oh: "dugin", goodbye: "gen ziko gule", bye: "gen ziko gule"};
   var CJ = {and: "en", but: "naun", so: "molox", because: "hitox", or: "bo", however: "naun", therefore: "molox"};
   var TS = {when: "itomda", while: "onbonda", after: "fukinda", before: "nanixda", until: "itomnix"};
   var V2 = {want: "azi", like: "azi", love: "azin", know: "kita", have: "den", get: "naviko", say: "bama", tell: "bama", speak: "bama", talk: "bama", think: "tugux", go: "masi", come: "ga", do: "solpa", put: "otun", keep: "otun", become: "bikosa", meet: "tusiva", start: "nannugom", begin: "nannugom", finish: "nepbe", end: "nepbe", stop: "tenbi", need: "ketkimut", hate: "siven", dislike: "siven", find: "kano", leave: "gono", see: "sile", look: "sile", watch: "sile", hear: "nimi", listen: "nimi", exist: "den", live: "umu", die: "bex", give: "bin", take: "capi", bring: "epkalu", return: "dakenni", ask: "kavam", answer: "himo", help: "meman", play: "hame", rain: "R:avan", snow: "R:moka", smoke: "hetmame", wake: "sempun", feel: "bigo", seem: "silean", steal: "zingovu", write: "kilakan", read: "ge", work: "gaxbem", wait: "bike", open: "gan", close: "gamaku", break: "gepata", use: "gomile", call: "unden", kill: "bekan", win: "dagam", lose: "bonen", buy: "bone", sell: "bepipa", make: "boner", run: "gilukux", study: "kelmesca", study0: "", miss: "", sing: "nana", dream: "", cook: ""};
   var PHR = {"wake up": "sempun", "get up": "sempun", "look for": "kano", "look at": "sile", "listen to": "nimi", "wait for": "bike", "come back": "dakenni", "go back": "fomen", "go out": "gono", "come out": "fiti", "go in": "donden", "come in": "donden", "sit down": "tom", "stand up": "zix", "lie down": "dene", "fall asleep": "zedes", "take off": "dakambe", "put on": "bita", "go away": "gono", "run away": "ateku", "talk to": "bama", "speak to": "bama", "think about": "tugux", "think of": "tugux", "grow up": ""};
-  var A2 = {hungry: "kalu", thirsty: "fumbu", tired: "dut", happy: "dopazi", sad: "durmitpi", good: "gule", bad: "nagule", big: "manox", small: "hipi", little: "hipi", new: "ine", old: "komo", cold: "kizi", hot: "tapax", beautiful: "hotom", pretty: "hotom", sorry: "dunkiljo", fine: "kidae", same: "nepatbe", different: "kovi", red: "empan", blue: "ugo", white: "balo", black: "kom", long: "tazin", short: "zila", high: "tugen", tall: "manox", low: "motan", fast: "dankaver", slow: "ovupi", young: "nekux", dead: "V:bex", alive: "V:umu", difficult: "mame", hard: "mame", easy: "monu", interesting: "bapi", fun: "bapi", expensive: "kagomen", cheap: "dosi", glad: "dopa", scared: "topbetta", better: "gule+", worse: "nagule+", best: "gule*", worst: "nagule*", able: "gan"};
-  var N2 = {name: "naman", letter: "gipi", time: "tetutmun", day: "itom", night: "nox", snow: "moka", work: "simziku", thing: "ane", mother: "mena", mom: "mena", father: "hapa", dad: "hapa", word: "gunku", ship: "bokex", boat: "bokex", door: "dosimdat", eye: "nani", year: "hete", teacher: "niscinme", computer: "setom", phone: "hurkem", man: "gaku", person: "tamon", world: "mondagu", sun: "ito", moon: "koma", back: "", top: "", friend: "azita", lord: "", cook: "", play: "", language: "letan", fish: "fula", child: "eki", money: "natgi", water: "ama"};
+  var A2 = {hungry: "kalu", thirsty: "fumbu", tired: "dut", happy: "dopazi", sad: "durmitpi", good: "gule", bad: "nagule", big: "manox", small: "hipi", little: "hipi", new: "ine", old: "komo", cold: "kizi", hot: "tapax", beautiful: "hotom", pretty: "hotom", sorry: "dunkiljo", fine: "kidae", same: "nepatbe", different: "kovi", red: "empan", blue: "ugo", white: "balo", black: "kom", long: "tazin", short: "zila", high: "tugen", tall: "manox", low: "motan", fast: "dankaver", slow: "ovupi", young: "nekux", dead: "V:bex", alive: "V:umu", difficult: "mame", hard: "mame", easy: "monu", boring: "totie", bored: "totie", interesting: "bapi", fun: "bapi", expensive: "kagomen", cheap: "dosi", glad: "dopa", scared: "topbetta", better: "gule+", worse: "nagule+", best: "gule*", worst: "nagule*", able: "gan"};
+  var N2 = {name: "naman", letter: "gipi", time: "tetutmun", day: "itom", night: "nox", snow: "moka", work: "simziku", thing: "ane", mother: "mena", mom: "mena", father: "hapa", dad: "hapa", word: "gunku", ship: "bokex", boat: "bokex", door: "dosimdat", eye: "nani", year: "hete", teacher: "niscinme", computer: "setom", phone: "hurkem", man: "gaku", person: "tamon", world: "mondagu", sun: "ito", moon: "koma", "daisy-chain": "duvux", riverbank: "lakave", back: "", top: "", friend: "azita", lord: "", cook: "", play: "", language: "letan", fish: "fula", child: "eki", money: "natgi", water: "ama"};
   var BE = /^(am|is|are|was|were|be|been|being)$/, DOX = /^(do|does|did)$/, HV = /^(have|has|had)$/, MD = /^(will|would|can|could|must|should|may|might|shall)$/;
   var E = null, ECH = {};
   function look(w) { if (H(ECH, w)) return ECH[w]; var s = X.D.E[w], r = null; if (s && H(X.D.E, w)) { r = {}; s.replace(/([a-z]+)(\d+)/g, function (_, k, i) { r[k] = +i; }); } return (ECH[w] = r); }
   function ok(w) { return !!look(w) || H(V2, w) || H(A2, w) || H(N2, w); }
   function lem(w) { return EN.lemma(w, ok); }
   function vb(w) {   // 동사 읽기 [기본형, 꼴]
-    return lem(w).filter(function (z) { var l = look(z[0]); return (l && l.v != null || V2[z[0]]) && !/^(pl|er|est|ly)$/.test(z[1]); }).sort(function (a, b) { return (H(V2, b[0]) ? 1 : 0) - (H(V2, a[0]) ? 1 : 0); });
+    return lem(w).filter(function (z) { var l = look(z[0]); return (l && l.v != null || V2[z[0]]) && !/^(pl|er|est|ly)$/.test(z[1]); }).sort(function (a, b) { return /[^e]ed$/.test(w) && a[1] !== b[1] && (a[1] === "base" || b[1] === "base") ? (a[1] === "base" ? 1 : -1) : (H(V2, b[0]) ? 1 : 0) - (H(V2, a[0]) ? 1 : 0); });
   }
   function nn(w) { return lem(w).filter(function (z) { var l = look(z[0]); return (l && (l.n != null || l.u != null) || N2[z[0]]) && /^(base|s|pl)$/.test(z[1]); }).sort(function (a, b) { return (a[1] === "base" ? 0 : 1) - (b[1] === "base" ? 0 : 1); }); }
   function aj(w) { return lem(w).filter(function (z) { var l = look(z[0]); return (l && l.a != null || A2[z[0]]) && /^(base|er|est)$/.test(z[1]); }); }
@@ -4110,21 +4124,30 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
   function koV(w, i) { return RD.kverb(i == null ? X.pickPos(w, /v|a/) : i, w); }
   function nOf(b) { if (N2[b]) return {w: N2[b], id: X.pickPos(N2[b], /n|p/)}; var l = look(b); if (l) { var i = l.n != null ? l.n : l.u; if (i != null) return {id: i, w: X.D.W[i]}; } return null; }
   function aOf(b) { var s = A2[b], d = ""; if (s) { if (/[+*]$/.test(s)) { d = s.slice(-1); s = s.slice(0, -1); } if (/^V:/.test(s)) return {w: s.slice(2), id: X.pickPos(s.slice(2), /v/), ko: koV(s.slice(2)), verb: 1}; return {w: s, id: X.pickPos(s, /a|v/), ko: koV(s), deg: d}; } var l = look(b); if (l && l.a != null) return {id: l.a, w: X.D.W[l.a], ko: koV(X.D.W[l.a], l.a), nopred: !X.isV(l.a)}; return null; }
+  var FEEL = {tired: "tex", sick: "tex", bored: "tex", weary: "tex", glad: "tex", happy: "tex", sad: "tex", sorry: "tex"};   // tired of X: 까닭은 -tex, 느낌이 향하는 것(afraid·proud of X)은 -nix (시트에 예문이 없어 정한 기본값)
+  function prep(s) {   // 여러 낱말 말, 끼어든 "thought Alice" 를 앞으로
+    s = s.replace(/["“”«»]/g, "").replace(/[()]/g, " , ").replace(/\s+,/g, ",").replace(/,(\s*,)+/g, ",").replace(/,\s*([.?!;:])/g, "$1").replace(/^[\s,]+/, "");
+    s = s.replace(/(^|[.;:]\s*|,\s*(?:and|but|so)\s+)([^,.;:?!]+),\s*(thought|said|asked|cried|replied)\s+(he|she|they|I|[A-Z][a-z]+|the [a-z]+)\s*(?:,\s*(?=(?:with|without|in|on|at|for|to|from)\b)|(?=[,.?!;:]|$))/g, function (m, a, q, v, n) { return a + n + " " + v + "_quote: " + q + " "; });
+    return s.replace(/\bonce or twice\b/gi, "once_or_twice").replace(/,?\s*\bas well as (?:I|you|he|she|we|they|it) (?:can|could)\b/gi, " as_well_as_can").replace(/\binstead of\b/gi, "instead_of").replace(/\b(?:close|near|next) (?:by|to)\b(?=\s+\w)/gi, "beside").replace(/\bon the bank\b/gi, "on the riverbank").replace(/\b(my|your|his|her|its|our|their) own\b/gi, "$1")
+      .replace(/\b([A-Za-z]+)-([A-Za-z]+)\b/g, function (m, a, b) { return !ok(m.toLowerCase()) && ok(a.toLowerCase()) && ok(b.toLowerCase()) ? a + " " + b : m; });
+  }
   function toks(s) {
-    s = s.replace(/[’]/g, "'").replace(/["“”«»]/g, "").replace(/\bcan't\b/gi, "can not").replace(/\bcannot\b/gi, "can not").replace(/\bwon't\b/gi, "will not").replace(/n't\b/gi, " not").replace(/\bI'm\b/g, "I am").replace(/\blet's\b/gi, "LETS").replace(/\b(it|that|he|she|what|who|where|there|here|how|when|why)'s\b/gi, "$1 is").replace(/'re\b/g, " are").replace(/'ll\b/g, " will").replace(/'ve\b/g, " have").replace(/'d\b/g, " would").replace(/\bwanna\b/gi, "want to").replace(/\bgonna\b/gi, "going to").replace(/\bgotta\b/gi, "have to").replace(/'s\b/g, " 's").replace(/s' /g, "s 's ").replace(/\ba lot of\b/gi, "many").replace(/\ba lot\b/gi, "a_lot").replace(/\bonce upon a time\b,?/gi, "onceupon").replace(/\bwhat time is it\b/i, "how much is time").replace(/\bbecause of\b/gi, "from").replace(/\ba (few|little)\b/gi, "a_$1");
+    s = prep(s);
+    s = s.replace(/[’]/g, "'").replace(/["“”«»]/g, "").replace(/\bcan't\b/gi, "can not").replace(/\bcannot\b/gi, "can not").replace(/\bwon't\b/gi, "will not").replace(/n't\b/gi, " not").replace(/\bI'm\b/g, "I am").replace(/\blet's\b/gi, "LETS").replace(/\b(it|that|he|she|what|who|where|there|here|how|when|why)'s\b/gi, "$1 is").replace(/'re\b/g, " are").replace(/'ll\b/g, " will").replace(/'ve\b/g, " have").replace(/'d\b/g, " would").replace(/\bwanna\b/gi, "want to").replace(/\bgonna\b/gi, "going to").replace(/\bgotta\b/gi, "have to").replace(/'s\b/g, " 's").replace(/s' /g, "s 's ").replace(/\ba lot of\b/gi, "many").replace(/\ba lot\b/gi, "a_lot").replace(/\bonce upon a time\b,?/gi, "onceupon").replace(/\bwhat time is it\b/i, "how much is time").replace(/\bbecause of\b/gi, "because_of").replace(/\ba (few|little)\b/gi, "a_$1");
     var r = [], re = /([A-Za-z0-9'_-]+)|([^\sA-Za-z0-9'_-]+)/g, m; while ((m = re.exec(s))) { if (m[1]) r.push({r: m[1], w: m[1].toLowerCase(), post: ""}); else if (r.length) r[r.length - 1].post += m[2]; } return r;
   }
   function parse(sent) {
-    var T = toks(sent), warn = [], end = (sent.match(/[.?!…]+\s*$/) || [""])[0], p = 0, n = T.length, w = function (k) { return T[k] ? T[k].w : ""; };
+    var T = toks(sent), warn = [], skip = [], inv = false, end = (sent.match(/[.?!…]+\s*$/) || [""])[0], p = 0, n = T.length, w = function (k) { return T[k] ? T[k].w : ""; };
     if (!n) return null;
     var brk = function (k) { return k > 0 && /[,;:.]/.test(T[k - 1] ? T[k - 1].post : ""); };
     var isName = function (k) { return T[k] && /^[A-Z][a-z]/.test(T[k].r) && !(k === 0 && ok(T[k].w)) && !H(PN, T[k].w) && !(ok(T[k].w) && k === 0) && !H(INTJ, w(k)); };
-    var isNounTok = function (k) { return T[k] && !/^(a|an|the|my|your|his|its|our|their|i|to|of)$/.test(w(k)) && (nn(w(k)).length || isName(k) || (!ok(w(k)) && !lem(w(k)).length && !H(PR, w(k)) && !H(AV, w(k)) && !H(CJ, w(k)) && !BE.test(w(k)) && !DOX.test(w(k)) && !MD.test(w(k)) && !HV.test(w(k)) && !/^(not|to|the|a|an|'s|if|when|while|that|who|which|how|why|where)$/.test(w(k)))); };
-    var STOPW = function (k) { return BE.test(w(k)) || DOX.test(w(k)) || MD.test(w(k)) || HV.test(w(k)) || /^(not|to|that|who|which|if|when|while|because|but|and|or|so|'s|than|as|how|why|where)$/.test(w(k)) || H(PR, w(k)); };
+    var isNounTok = function (k) { return T[k] && !/^(a|an|the|my|your|his|its|our|their|i|to|of|whether)$/.test(w(k)) && (nn(w(k)).length || isName(k) || (!ok(w(k)) && !lem(w(k)).length && !H(PR, w(k)) && !H(AV, w(k)) && !H(CJ, w(k)) && !BE.test(w(k)) && !DOX.test(w(k)) && !MD.test(w(k)) && !HV.test(w(k)) && !/^(not|to|the|a|an|'s|if|when|while|that|who|which|how|why|where)$/.test(w(k)))); };
+    var STOPW = function (k) { return /_quote$/.test(w(k)) || BE.test(w(k)) || DOX.test(w(k)) || MD.test(w(k)) || HV.test(w(k)) || /^(not|to|that|who|which|if|when|while|because|but|and|or|so|'s|than|as|how|why|where)$/.test(w(k)) || H(PR, w(k)); };
     function NP(obj) {
       var s0 = p, o = {mods: []}, det = 0, x = w(p), m;
       if (!T[p]) return null;
       if (x === "both") { p++; x = w(p); }
+      if (gerAhead(p)) { var gr = ger(); if (gr) return post(gr); p = s0; }
       if (H(PN, x) && !(/^(this|that|these|those|her|what|people)$/.test(x) && isNounTok(p + 1) && !brk(p + 1) && !STOPW(p + 1) && (x !== "that" || !NOM.test(w(p + 1))) && (vb(w(p + 1)).length === 0 || det || aj(w(p + 1)).length || x === "her" || /^(this|these|those)$/.test(x) && nn(w(p + 1))[0] && w(p + 2)))) {
         p++; var g = PN[x];
         if (/^P:/.test(g)) o = {w: "ane", id: wd("ane").id, own: {w: g.slice(2)}}; else if (g === "ALLP") o = {w: "tamon", id: wd("tamon", /n/).id, mods: ["bumax"]}; else if (g === "ALLT") o = {w: "ane", id: wd("ane").id, mods: ["bumax"]}; else { o = {w: g, id: wd(g, /p|n/) ? wd(g, /p|n/).id : 0}; if (/^(nothing|nobody)$/.test(x)) o.negw = 1; if (x === "people") o.pl = 1; }
@@ -4140,7 +4163,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
         if (H(NW, x) || /^\d+$/.test(x)) { var v = /^\d+$/.test(x) ? +x : NW[x]; p++; while (H(NW, w(p))) { v = NW[w(p)] >= 100 ? v * NW[w(p)] : v + NW[w(p)]; p++; } o.num = v; det = 1; if (!isNounTok(p) && !aj(w(p)).length) { if (s0 === p) return null; return post({w: GN.num(v), id: 0}); } continue; }
         if (/^(very|really|so|too)$/.test(x) && aj(w(p + 1)).length && (nn(w(p + 2)).length)) { p++; continue; }
         if (x === "first" && isNounTok(p + 1)) { o.mods.push("itam"); p++; continue; }
-        var A = aj(x); if (A.length && !STOPW(p) && T[p + 1] && !brk(p + 1) && (isNounTok(p + 1) && !(STOPW(p + 1)) || aj(w(p + 1)).length && isNounTok(p + 2)) && !(nn(x).length && !A2[A[0][0]] && !det)) { var a = aOf(A[0][0]); if (a) { o.mods.push(a.w); p++; det = 1; continue; } }
+        var A = aj(x); if (A.length && !STOPW(p) && T[p + 1] && !brk(p + 1) && (isNounTok(p + 1) && !(STOPW(p + 1)) || aj(w(p + 1)).length && isNounTok(p + 2)) && !(nn(x).length && !A2[A[0][0]] && !det && !/^a/.test(X.D.E[x] || ""))) { var a = aOf(A[0][0]); if (a) { o.mods.push(a.w); p++; det = 1; continue; } }
         var pa = vb(x); if (det && pa.length && /^(ing|ed|pp)$/.test(pa[0][1]) && isNounTok(p + 1) && !brk(p + 1) && !nn(x).length) { var pv = vOf(pa[0][0]); if (pv) { (o.rels = o.rels || []).push({v: pv, gap: pa[0][1] === "ing" ? "subj" : "obj", tp: pa[0][1] === "ing" ? null : "pox", advs: [], ser: [], bareRel: 1}); p++; continue; } }
         break;
       }
@@ -4152,12 +4175,34 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       if (!z.mods.length) delete z.mods;
       return post(z);
     }
+    function gerAhead(k) {
+      var x = w(k), V = vb(x).filter(function (z) { return z[1] === "ing"; })[0]; if (!V) return false;
+      if (!nn(x).length || NPdet(k + 1) && !brk(k + 1) || H(PN, w(k + 1)) && !brk(k + 1)) return true;
+      if (prepObj && !brk(k + 1) && H(PR, w(k + 1)) && w(k + 1) !== "of") return true;
+      if (brk(k + 1) || !isNounTok(k + 1) || STOPW(k + 1)) return false;
+      var v = vOf(V[0]); return !!(v && !RD.INTR.test(v.ko) && !aj(x).length);
+    }
+    var prepObj = false;
+    function ger() {
+      var po = prepObj; prepObj = false; var sp = subjPos; subjPos = false;
+      var g = vp({ser: [], advs: [], obl: [], tadv: []}, {form: /ing/}); subjPos = sp; prepObj = po; if (!g) return null;
+      g = fin(g, {}); g.gapMk = ""; g.gap = "none"; var a = wd("ane"); return {w: "ane", id: a.id, rels: [g], ger: 1};
+    }
+    function without(o) {   // without X = X naden, without V-ing = ko V ane naden
+      if (o.ger && o.rels[0].obj && o.rels[0].obj.w === "imego") { o.rels[0].obj = {w: "kat", id: wd("kat").id}; o.rels[0].neg = false; }
+      return GN.NP(o, null) + " naden";
+    }
+    function isPart(o) { var z = o.co ? o.co[0] : o; return z.id >= 0 && (X.INAL[z.w] || X.D.A[z.id] === "l"); }
     function nnPl(k) { var a = nn(w(k)); return a.length && a[0][1] !== "base"; }
     function head(k) { var a = nn(w(k)); if (isName(k) && !(a.length && (nOf(a[0][0]) || {}).id >= 0 && X.D.F[nOf(a[0][0]).id] === "1") || !a.length) { var nm = GN.lat(T[k].r.replace(/[^A-Za-z]/g, "")); X.names[nm.toLowerCase()] = ""; warn.push(T[k].r + " → " + nm); return {name: nm, id: -1, unk: 1}; } var o = nOf(a[0][0]) || {name: GN.lat(T[k].r), id: -1}; if (a[0][1] !== "base") o.pl = 1; return Object.assign({}, o); }
     function post(o) {
       for (;;) {
         if (w(p) === "'s") { p++; var q = NP(1); if (q) { q.own = o; o = q; } continue; }
-        if (w(p) === "of" && !brk(p)) { p++; var r = NP(1); if (r) { if (o.w === "ane" || true) o.own = r; } continue; }
+        if (o.ger) { if (/^(and|or)$/.test(w(p)) && gerAhead(p + 1)) { var cg = w(p); p++; var g2 = ger(); if (g2) { o = {co: [o, g2], conj: cg === "or" ? "bo" : "en"}; } } break; }
+        if (w(p) === "to" && !brk(p) && /^(something|anything|nothing)$/.test(w(p - 1)) && vb(w(p + 1)).some(function (z) { return z[1] === "base"; })) { p++; var nw = o.negw, tv = vp({ser: [], advs: [], obl: [], tadv: []}); if (tv) { tv = fin(tv, {}); tv.gap = "obj"; tv.gapMk = ""; o = {w: "ane", id: wd("ane").id, rels: [tv]}; if (nw) o.negw = 1; } continue; }
+        if (!brk(p) && /^(with|without)$/.test(w(p)) && (subjPos || o.indef && w(p) === "with") && !H(PN, w(p - 1))) { var sw = p, wo = w(p) === "without", sb = subjPos; p++; subjPos = false; prepObj = true; var wn = NP(1); prepObj = false; subjPos = sb; if (wn && !wn.ger && (sb || isPart(wn))) { (o.rels = o.rels || []).push({subj: wn, v: {w: "den", id: X.pickPos("den", /v/), ko: "있다"}, neg: wo, ser: [], advs: [], obl: [], tadv: [], gap: "none", gapMk: ""}); continue; } p = sw; break; }
+        if (!brk(p) && !inQ && o.id >= 0 && !o.ger && NPdet(p) && !/^(this|that)$/.test(w(p)) && clauseAhead(p)) { rel(o); continue; }
+        if (w(p) === "of" && !brk(p)) { p++; prepObj = true; var r = NP(1); prepObj = false; if (r) { if (o.w === "ane" || true) o.own = r; } continue; }
         if (!brk(p) && (/^(who|which)$/.test(w(p)) || w(p) === "that" && (NOM.test(w(p + 1)) || vb(w(p + 1)).length || BE.test(w(p + 1)) || HV.test(w(p + 1)) || MD.test(w(p + 1)) || /^(the|my|your|his|her)$/.test(w(p + 1))))) { p++; rel(o); continue; }
         if (!brk(p) && NOM.test(w(p)) && w(p) !== "it" && !/^(ma|ne|manu|kon|totumen)$/.test(o.w || "") && (vb(w(p + 1)).length || MD.test(w(p + 1)) || BE.test(w(p + 1)) || HV.test(w(p + 1)) || DOX.test(w(p + 1))) && !inQ) { rel(o); continue; }
         if (/^(and|or)$/.test(w(p)) && !brk(p)) { var s = p, cj = w(p); p++; var b = NP(1); if (b && !(vb(w(p)).length && !subjPos && !brk(p) && !nn(w(p)).length || BE.test(w(p)) && !subjPos || DOX.test(w(p)) || MD.test(w(p)) && !subjPos || (vb(w(p)).length && !subjPos))) { o = {co: [o].concat(b.co || [b]), conj: cj === "or" ? "bo" : "en"}; continue; } p = s; }
@@ -4182,18 +4227,24 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       return false;
     }
     function NPdet(k) { return /^(the|a|an|my|your|his|her|our|their|this|that)$/.test(w(k)); }
+    function NPahead2(k) { prepObj = true; var r = NPahead(k); prepObj = false; return r; }
     function NPahead(k) { var s = p, wl = warn.length; p = k; var r = NP(1); p = s; warn.length = wl; return !!r; }
     function pps(f) {
       var g = true; while (g && p < n) {
-        g = false; if (brk(p) && !H(PR, w(p))) break;
+        g = false;
+        if (w(p) === "and" && w(p + 1) === "of" && f.lastOf) { p += 2; prepObj = true; var o2 = NP(1); prepObj = false; if (o2) { var lo = f.lastOf, cp = Object.assign({}, lo); delete cp.c; Object.keys(lo).forEach(function (k) { if (k !== "c") delete lo[k]; }); lo.co = [cp, o2]; lo.conj = "en"; f.lastOf = null; g = true; continue; } p -= 2; }
+        if (brk(p) && !H(PR, w(p))) break; if (brk(p) && /^(for|before|after|until)$/.test(w(p)) && clauseAhead(p + 1)) break;
         if (/^(when|while|after|before|until)$/.test(w(p)) && clauseAhead(p + 1)) break;
         if (advsIn(f)) { g = true; continue; }
         if (w(p) === "to" && vb(w(p + 1)).some(function (z) { return z[1] === "base"; }) && !NPdet(p + 1) && !(nn(w(p + 1)).length && f.v && /^(masi|ga|dakenni|fomen)$/.test(f.v.w) && (p + 2 >= n || brk(p + 2) || H(PR, w(p + 2))))) { p++; var pf0 = vp({ser: [], advs: [], obl: [], tadv: []}); if (pf0) { f.purp = pf0; g = true; } continue; }
         if (H(PR, w(p))) {
-          var s = p, pr = PR[w(p)], pw = w(p); p++; var sp = subjPos; subjPos = false; var o = NP(1); subjPos = sp; if (!o) { p = s; if (f.rel) { p++; f.dangle = pr; g = true; continue; } break; } g = true;
+          var s = p, pr = PR[w(p)], pw = w(p); p++; var sp = subjPos; subjPos = false; prepObj = true; var o = NP(1); prepObj = false; subjPos = sp; if (!o) { p = s; if (f.rel) { p++; f.dangle = pr; g = true; continue; } break; } g = true;
           if (/^R:/.test(pr)) { var h = wd(pr.slice(2), /n/); f.obl.push({w: h.w, id: h.id, own: o, c: "la"}); continue; }
-          if (pr === "COMP") { o.c = "gem"; f.obl.push(o); f.advs.push("gikume"); continue; } if (pr === "NO") { o.c = "gem"; f.obl.push(o); f.neg = !f.neg; continue; } if (pr === "OF") { continue; }
-          o.c = pr; if (pw === "with" && !GN.animate(o)) o.c = "tex"; if (pw === "by" && GN.animate(o)) o.by = 1; if (/^(in|on|at)$/.test(pw) && f.v && /^(otun|mexzimax|donden)$/.test(f.v.w)) o.c = "la";
+          if (pr === "COMP") { o.c = "gem"; f.obl.push(o); f.advs.push("gikume"); continue; } if (pr === "NO") { (f.wo = f.wo || []).push(without(o)); continue; }
+          if (pr === "OF") { if (f.v && !f.obj && /^(think|dream|hear|speak|talk)$/.test(f.vb0 || "")) f.obj = o; else { o.c = f.v && f.adj0 && FEEL[f.adj0] || "nix"; if (f.v && !f.adj0) o.c = X.D.S[f.v.id] === "a" ? "tex" : "gon"; f.obl.push(o); f.lastOf = o; } continue; }
+          if (pw === "by" && GN.animate(o) && f.v && /^(sit|stand|lie|sleep|live|stay|wait|read|run|walk|play)$/.test(f.vb0 || "") && !f.passive) { var hb = wd("dolu", /n/); f.obl.push({w: hb.w, id: hb.id, own: o, c: "la"}); continue; }
+          if (pw === "by" && f.v && /^(sit|stand|lie|sleep|live|stay|wait|read)$/.test(f.vb0 || "") && !f.passive && !o.ger) { var hb2 = wd("dolu", /n/); f.obl.push({w: hb2.w, id: hb2.id, own: o, c: "la"}); continue; }
+          o.c = pr; if (pw === "with" && !GN.animate(o)) o.c = "tex"; if (o.ger && pw === "for") o.c = "tex"; if (pw === "by" && GN.animate(o)) o.by = 1; if (/^(in|on|at)$/.test(pw) && f.v && /^(otun|mexzimax|donden)$/.test(f.v.w)) o.c = "la";
           if (pw === "about") { if (!f.obj) { delete o.c; f.obj = o; continue; } }
           f.obl.push(o); continue;
         }
@@ -4208,7 +4259,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       var b = V.filter(function (z) { return !o.form || o.form.test(z[1]); })[0] || V[0]; p++;
       f.form = b[1];
       if (b[0] === "let" && NPahead(p)) { var c1 = NP(1); var g1 = vp(f); if (g1) { g1.causee = c1; g1.causeMk = "ar"; } return g1; }
-      if (b[0] === "make" && NPahead(p)) { var s1 = p, c2 = NP(1); if (vb(w(p)).length && !brk(p)) { var g2 = vp(f); if (g2) { g2.causee = c2; g2.causeMk = "gen"; return g2; } } p = s1; }
+      if (b[0] === "make" && NPahead(p)) { var s1 = p, c2 = NP(1); if (vb(w(p)).some(function (z) { return z[1] === "base"; }) && !BE.test(w(p)) && !brk(p)) { var g2 = vp(f); if (g2) { g2.causee = c2; g2.causeMk = "gen"; return g2; } } p = s1; }
       if (w(p) === "to" && vb(w(p + 1)).length || w(p) === "to" && w(p + 1) === "be") {
         var S1 = {want: "azi", like: "azi", need: "domnu", have: "domnu", start: "muki", begin: "muki", try: "azi", learn: "kita", hope: "azi", wish: "azi", love: "azi"}[b[0]];
         if (S1) { p++; var g3 = vp(f); if (g3) { g3.ser = (g3.ser || []).concat(S1); g3.form = b[1]; } return g3; }
@@ -4225,11 +4276,13 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
         if (w(p) === "that" && clauseAhead(p + 1)) p++; else if (!clauseAhead(p) || H(QT, w(p)) && false) { if (tell && p !== s2 && !clauseAhead(p)) { } if (!clauseAhead(p)) { if (tell) { p = s2; f.obl.pop(); } s2 = -1; } }
         if (s2 >= 0 && clauseAhead(p) && !/^(who|what|where|when|why|how)$/.test(w(p))) { var q0 = clause({}); if (q0) { if (b[0] === "hope") { f.obj = {w: "ane", id: wd("ane").id, rels: [Object.assign(q0, {gap: "obj"})]}; } else f.quo = q0; return f; } }
       }
-      if (/^(know|ask|wonder|tell|understand|remember|forget|see)$/.test(b[0]) && /^(who|what|where|when|why|how|if|whether)$/.test(w(p)) && T[p + 1]) { var qw = w(p); if (/^(if|whether)$/.test(qw)) { p++; f.ka = clause({}); } else f.ka = whClause({emb: 1}); if (f.ka) return f; }
-      if (aj(w(p)).length && /^(feel|look|seem|become|get)$/.test(b[0]) && !NPahead(p)) { var a = aOf(aj(w(p))[0][0]); if (a) { p++; if (/^(become|get)$/.test(b[0])) { f.v = a; f.asp = null; } else f.v = a; pps(f); return f; } }
+      if (/^(know|ask|wonder|tell|understand|remember|forget|see|consider)$/.test(b[0]) && /^(who|what|where|when|why|how|if|whether)$/.test(w(p)) && T[p + 1]) { var qw = w(p); if (/^(if|whether)$/.test(qw)) { p++; f.ka = clause({}); } else f.ka = whClause({emb: 1}); if (f.ka) return f; }
+      f.vb0 = b[0];
+      if (/^(feel|look|seem|become|get)$/.test(b[0]) && /^(very|really|so|too|quite)$/.test(w(p)) && aj(w(p + 1)).length) advsIn(f);
+      if (aj(w(p)).length && /^(feel|look|seem|become|get)$/.test(b[0]) && !NPahead(p)) { f.adj0 = w(p); var a = aOf(aj(w(p))[0][0]); if (a) { p++; if (w(p) === "and" && !brk(p) && aj(w(p + 1)).length && (brk(p + 2) || !isNounTok(p + 2))) { p++; f.v2 = aOf(aj(w(p))[0][0]); p++; } if (/^(become|get)$/.test(b[0])) { f.v = a; f.asp = null; } else f.v = a; pps(f); return f; } }
       // 목적어
-      while (advsIn(f)) { }
-      if (!brk(p) && !H(PR, w(p)) || w(p) === "her" || w(p) === "that") { var ob = NP(1); if (ob) { if (/^(give|show|send|tell|teach|buy|bring|lend|ask|sell|write|make)$/.test(b[0]) && !brk(p) && !H(PR, w(p)) && !H(AV, w(p)) && NPahead(p)) { ob.c = "nix"; f.obl.push(ob); ob = NP(1); } if (ob.negw) f.neg = !f.neg; f.obj = ob; } }
+      while (!brk(p) && advsIn(f)) { }
+      if (!brk(p) && !H(PR, w(p)) || w(p) === "her" || w(p) === "that") { var ob = NP(1); if (ob) { if (/^(give|show|send|tell|teach|buy|bring|lend|ask|sell|write|make)$/.test(b[0]) && !brk(p) && !H(PR, w(p)) && !H(AV, w(p)) && NPahead(p)) { ob.c = "nix"; f.obl.push(ob); ob = NP(1); } if (ob.negw || ob.co && ob.co[0].negw) f.neg = !f.neg; f.obj = ob; } }
       pps(f);
       if (f.v.w === "masi" || f.v.w === "ga") f.obl.forEach(function (z) { if (z.c === "la" && z.id >= 0 && false) z.c = "nix"; });
       return f;
@@ -4244,8 +4297,9 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       var V = vb(w(p)), ing = V.filter(function (z) { return z[1] === "ing"; })[0], pq = V.filter(function (z) { return /^(ed|pp|past)$/.test(z[1]); })[0], A = aj(w(p));
       if (ing && !(A.length && A2[A[0][0]])) { var g2 = vp(f, {form: /ing/}); if (g2) { if (!g2.fut) g2.ser = (g2.ser || []).concat("den"); } return g2; }
       if (w(p) === "more" && aj(w(p + 1)).length || w(p) === "the" && w(p + 1) === "most") { var mo = w(p) === "the"; p += mo ? 2 : 1; f.v = aOf(aj(w(p))[0][0]); p++; if (mo) f.obl.push({w: "bumax", id: 0, c: "gon"}); else f.advs.push("met"); pps(f); return f; }
+      if (w(p) === "worth") { p++; prepObj = true; var wv = NP(1); prepObj = false; if (wv) { var sj = f.subj; if (sj) sj.c = "la"; f.subj = {w: "mesenun", id: wd("mesenun", /n/).id, own: wv}; if (sj) f.obl.unshift(sj); f.v = {w: "den", id: X.pickPos("den", /v/), ko: "있다"}; pps(f); return f; } }
       if (A.length && !(NPahead(p) && !A2[A[0][0]] && nn(w(p)).length && false) && !(isNounTok(p + 1) && !brk(p + 1) && !STOPW(p + 1) && !H(AV, w(p + 1)))) {
-        var a = aOf(A[0][0]), dg = A[0][1] === "er" || a && a.deg === "+" ? "+" : A[0][1] === "est" || a && a.deg === "*" ? "*" : ""; p++; f.v = a; if (a.nopred) { f.cop = 1; f.pred = {w: a.w, id: a.id}; f.v = null; } if (dg === "+") f.advs.push("met"); if (dg === "*") f.obl.push({w: "bumax", id: 0, c: "gon"});
+        var a = aOf(A[0][0]), dg = (f.adj0 = w(p), A[0][1] === "er") || a && a.deg === "+" ? "+" : A[0][1] === "est" || a && a.deg === "*" ? "*" : ""; p++; f.v = a; if (a.nopred) { f.cop = 1; f.pred = {w: a.w, id: a.id}; f.v = null; } if (dg === "+") f.advs.push("met"); if (dg === "*") f.obl.push({w: "bumax", id: 0, c: "gon"});
         if (/^(and)$/.test(w(p)) && aj(w(p + 1)).length && !isNounTok(p + 2)) { p++; f.v2 = aOf(aj(w(p))[0][0]); p++; } pps(f); return f;
       }
       if (w(p) === "the" && aj(w(p + 1)).some(function (z) { return z[1] === "est"; }) && !isNounTok(p + 2) || w(p) === "the" && w(p + 1) === "best" && !isNounTok(p + 2)) { p++; var a3 = aOf(aj(w(p))[0][0]); p++; f.v = a3; f.obl.push({w: "bumax", id: 0, c: "gon"}); pps(f); return f; }
@@ -4271,7 +4325,8 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       if (f.passive) { var by = f.obl.filter(function (z) { return z.by; })[0]; f.obj = f.subj; f.subj = by || null; if (by) { f.obl.splice(f.obl.indexOf(by), 1); delete by.c; } else f.nomk = 1; }
       if (f.rain) { f.subj = {w: f.rain, id: wd(f.rain, /n/).id}; }
       if (f.ser2) f.ser.push(f.ser2);
-      if (f.have && f.obj && !f.ser.length) { var ow = f.subj; f.subj = f.obj; f.obj = null; if (ow) { ow.c = "la"; f.obl.unshift(ow); } f.v = {w: "den", id: X.pickPos("den", /v/), ko: "있다"}; }
+      if (f.have && f.obj && !f.ser.length) { var ow = f.subj; f.subj = f.obj; f.obj = null; if (ow) { ow.c = "la"; f.obl = f.obl.filter(function (z) { return !(z.w === ow.w && z.c === "la" && !z.own && /^(ko|kon|totumen)$/.test(z.w)); }); f.obl.unshift(ow); }
+        var n0 = f.subj.co ? f.subj.co[0] : f.subj; if (n0.negw) { f.neg = true; delete n0.negw; } f.v = {w: "den", id: X.pickPos("den", /v/), ko: "있다"}; }
       else if (f.have) f.v = {w: "mapuzin", id: X.pickPos("mapuzin", /v/), ko: "가지다"};
       if (f.subj && f.subj.negw) f.neg = !f.neg;
       if (f.subj && f.also) f.subj.also = 1; if (f.only && f.obj) f.obj.only = 1;
@@ -4292,7 +4347,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       }
       return pred(f, o);
     }
-    function advsPre(f) { if (/^(yesterday|today|tomorrow|now|onceupon|tonight|sometimes|always|please|then|once|maybe)$/.test(w(p))) return advsIn(f); return false; }
+    function advsPre(f) { if (/^(yesterday|today|tomorrow|now|onceupon|tonight|sometimes|always|please|then|once|once_or_twice|maybe)$/.test(w(p))) return advsIn(f); return false; }
     function pred(f, o) {
       while (/^(also|always|never|often|really|already|just|still|only|sometimes|accidentally|now|quickly|slowly)$/.test(w(p))) advsIn(f);
       aux(f); while (/^(also|always|never|often|really|already|just|still|only|sometimes|accidentally|now|please)$/.test(w(p))) { if (w(p) === "never") { f.neg = true; p++; } else advsIn(f); }
@@ -4338,13 +4393,13 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       if (x === "may" && !/\?/.test(end)) { p++; subjPos = true; var s0 = NP(); subjPos = false; if (s0) { f = {ser: [], advs: [], obl: [], tadv: [], subj: s0}; f = BE.test(w(p)) ? (p++, bePred(f)) : vp(f); if (f) { fin(f, {}); f.mood = "opt"; } return f; } }
       if (/^(what|who|whom|which|whose|where|when|why|how)$/.test(x) && !(TS[x] && clauseAhead(p + 1) && !/\?/.test(end))) {
         if ((x === "what" || x === "how") && /!/.test(end)) { p++; if (/^(a|an)$/.test(w(p))) p++; var e0 = NP(1); if (e0) return {frag: ["unde", e0], mood: "excl"}; if (aj(w(p)).length) { var ea = aOf(aj(w(p))[0][0]); p++; var es = NP(); if (BE.test(w(p))) p++; return {v: ea, subj: es, ser: [], advs: [], obl: [], tadv: [], mood: "excl"}; } }
-        f = whClause({}); if (f) f.mood = "q"; return f;
+        f = whClause({}); if (f) { f.mood = "q"; f.inv = inv = true; } return f;
       }
       if ((BE.test(x) && x !== "be" || DOX.test(x) || MD.test(x) || HV.test(x)) && (NPahead(p + 1) || w(p + 1) === "there" || w(p + 1) === "not") && (/\?/.test(end) || BE.test(x) || DOX.test(x) || MD.test(x))) {
         f = {ser: [], advs: [], obl: [], tadv: []}; p++; if (/^(was|were|did)$/.test(x)) f.past = 1; if (x === "will") f.fut = 1; if (/^(can|could|may)$/.test(x)) f.ser2 = "gan"; if (/^(must|should)$/.test(x)) f.ser2 = "domnu"; if (HV.test(x)) f.perf = 1; if (x === "would") f.would = 1; if (w(p) === "not") { f.neg = true; p++; }
         if (w(p) === "there" && BE.test(x)) { p++; f.subj = NP(1); f.v = {w: "den", id: X.pickPos("den", /v/), ko: "있다"}; pps(f); }
         else { subjPos = true; inQ = true; f.subj = NP(); subjPos = false; inQ = false; if (w(p) === "ever") { f.exp = 1; p++; } while (/^(not|always|often|also|really)$/.test(w(p))) advsIn(f); if (BE.test(x)) f = bePred(f); else if (BE.test(w(p))) { p++; f = bePred(f); } else f = vp(f); }
-        if (f) { fin(f, {}); f.mood = "q"; } return f;
+        if (f) { fin(f, {}); f.mood = "q"; f.inv = inv = true; } return f;
       }
       // 명령
       var V = vb(x).filter(function (z) { return z[1] === "base"; }), s = p, wl = warn.length;
@@ -4355,30 +4410,38 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       p = s; warn.length = wl; return null;
     }
     // ---- 문장 전체 ----
-    var cls = [], voc = [], intj = [], conj = null, guard = 0, time = [];
+    var cls = [], voc = [], intj = [], conj = null, guard = 0, time = [], lead = null;
     while (p < n && guard++ < 24) {
       var x = w(p), s = p;
       if (H(INTJ, x) && (T[p].post || p === n - 1 || x === "hello" || x === "hi") && !(x === "no" && !T[p].post && p < n - 1)) { intj.push(INTJ[x]); p++; if (!T[p - 1].post && isNounTok(p)) { var hv0 = NP(1); if (hv0) voc.push(hv0); } continue; }
       if (/^thank$/.test(x) && w(p + 1) === "you") { intj.push("nugor"); p += 2; continue; }
       if (x === "good" && /^(morning|evening|night|afternoon)$/.test(w(p + 1)) && p + 2 >= n - 1) { intj.push("kome"); p += 2; continue; }
       if (/,/.test(T[p].post) && (isName(p) || nn(x).length && GN.animate(nOf(nn(x)[0][0]))) && !cls.length && p < n - 1) { voc.push(head(p)); p++; continue; }
-      if (H(CJ, x) && (p > 0 || x !== "so") && T[p + 1]) { conj = CJ[x]; p++; continue; }
+      if (/_quote$/.test(w(p + 1)) || /_quote$/.test(w(p + 2))) { var sn = NP(1), qv = w(p).replace(/_quote$/, ""), qb = vb(qv)[0]; if (sn && qb && /_quote$/.test(w(p))) { p++; cls.push({f: {ser: [], advs: [], obl: [], tadv: [], subj: sn, v: vOf(qb[0]), tp: "pox", mood: "decl", colon: 1}, conj: conj}); conj = null; continue; } p = s; }
+      if (/^(after|before)$/.test(x) && gerAhead(p + 1)) { p++; var tg = ger(); if (tg) { time.push({S: Object.assign(tg.rels[0], {tp: null, asp: null}), w: TS[x]}); continue; } p = s; }
+      if (x === "for" && (p === 0 || brk(p)) && clauseAhead(p + 1)) { conj = "hitox"; p++; continue; }
+      if (x === "whether" && cls.length) { var kv = cls[cls.length - 1], kt = cls.filter(function (c) { return c.f.v && /^(dasjie|kavam|tugux|kita|dasilun)$/.test(c.f.v.w) && !c.f.ka && !c.f.obj; }).pop() || null; if (kt) { p++; var kc = clause({}); if (kc) { kt.f.ka = kc; continue; } p = s; } }
+      if ((H(PR, x) && !H(AV, x) || x === "before" || x === "after") && !(TS[x] && clauseAhead(p + 1)) && x !== "of" && NPahead2(p + 1)) { var h0 = {ser: [], advs: [], obl: [], tadv: [], one: 1}; pps(h0); if (p > s) { lead = lead ? {obl: lead.obl.concat(h0.obl), advs: lead.advs.concat(h0.advs), wo: (lead.wo || []).concat(h0.wo || [])} : h0; continue; } }
+      if (H(CJ, x) && (p > 0 || x !== "so" || clauseAhead(p + 1)) && T[p + 1]) { conj = CJ[x]; p++; continue; }
       if (x === "if") { p++; var c = clause({}); if (c) { if (c.tp === "pox") c.tp = "ku"; else c.tp = null; cls.push({f: c, cond: 1, conj: conj}); conj = null; if (w(p) === "then") p++; continue; } p = s; }
       if (TS[x] && clauseAhead(p + 1)) { p++; var c2 = clause({}); if (c2) { time.push({S: Object.assign(c2, {tp: null, asp: null}), w: TS[x]}); continue; } p = s; }
       var f = null, pv = cls[cls.length - 1];
-      if (conj === "en" && pv && !pv.f.frag && vb(x).length && !clauseAhead(p) && !(nn(x).length && T[p].post)) { var g = {ser: [], advs: [], obl: [], tadv: [], subj: null}; var r = BE.test(x) ? null : vp(g); if (r) { if (/^(past|ed|pp)$/.test(r.form || "")) r.finPast = 1; fin(r, {}); r.mood = pv.f.mood; r.inh = 1; if (pv.f.mood === "decl") { r.keepsubj = pv.f.subj; if (!r.subj && pv.f.v && !pv.f.cop) r.gapMk = undefined; } f = r; conj = null; } }
+      if (conj === "en" && pv && !pv.f.frag && vb(x).length && !clauseAhead(p) && !(nn(x).length && T[p].post && !vb(x).some(function (z) { return /^(past|ed)$/.test(z[1]); }))) { var g = {ser: [], advs: [], obl: [], tadv: [], subj: null}; var r = BE.test(x) ? null : vp(g); if (r) { if (/^(past|ed|pp)$/.test(r.form || "")) r.finPast = 1; fin(r, {}); r.mood = pv.f.mood; r.inh = 1; if (pv.f.mood === "decl") { r.keepsubj = pv.f.subj; if (!r.subj && pv.f.v && !pv.f.cop) r.gapMk = undefined; } f = r; conj = null; } }
       if (!f) f = top();
-      if (!f || p === s) { p = s; var q = NP(1); if (q) { cls.push({f: {frag: [q], mood: /\?/.test(end) ? "q" : "none"}, conj: conj}); conj = null; } else if (aj(w(p)).length) { cls.push({f: {frag: [aOf(aj(w(p))[0][0]).w], mood: "none"}, conj: conj}); conj = null; p++; } else { var tt = {advs: [], tadv: [], obl: []}; if (advsIn(tt)) { cls.push({f: {frag: tt.advs.concat(tt.tadv), mood: "none"}, conj: conj}); conj = null; } else { warn.push(T[p].r); p++; } } continue; }
+      if (!f || p === s) { p = s; var q = NP(1); if (q) { cls.push({f: {frag: [q], mood: /\?/.test(end) ? "q" : "none"}, conj: conj}); conj = null; } else if (aj(w(p)).length) { cls.push({f: {frag: [aOf(aj(w(p))[0][0]).w], mood: "none"}, conj: conj}); conj = null; p++; } else { var tt = {advs: [], tadv: [], obl: []}; if (advsIn(tt)) { cls.push({f: {frag: tt.advs.concat(tt.tadv), mood: "none"}, conj: conj}); conj = null; } else { skip.push(T[p].r); p++; } } continue; }
+      if (lead) { f.obl = lead.obl.concat(f.obl || []); f.advs = lead.advs.concat(f.advs || []); if (lead.wo) f.wo = lead.wo.concat(f.wo || []); lead = null; }
       if (time.length) { f.time = time; time = []; }
       if (f.v2) { var h = Object.assign({}, f, {v: f.v2, v2: null, subj: null, gapMk: undefined}); cls.push({f: f, conj: conj}); cls.push({f: h}); } else cls.push({f: f, conj: conj});
       conj = null;
     }
-    if (time.length && cls.length) { var lf = cls[cls.length - 1].f; lf.time = (lf.time || []).concat(time); }
+    if (lead) { if (cls.length && !cls[cls.length - 1].f.frag) { var ll = cls[cls.length - 1].f; ll.obl = (ll.obl || []).concat(lead.obl); ll.advs = (ll.advs || []).concat(lead.advs); } else lead.obl.forEach(function (z) { cls.push({f: {frag: [z], mood: "none"}}); }); }
+    if (inv && cls.length > 1) cls.forEach(function (c) { if (c.f.mood === "q" && !c.f.inv) c.f.mood = "decl"; });   // 물음은 물음 꼴인 절만
+    if (time.length && cls.length) { var li = cls.length - 1; while (li > 0 && (cls[li].conj === "hitox" || !cls[li].conj && cls[li - 1].conj === "hitox")) li--; var lf = cls[li].f; lf.time = (lf.time || []).concat(time); }
     // 뒤에 온 if 는 앞으로
     if (cls.length === 2 && cls[1].cond && !cls[0].cond) cls.reverse();
     if (voc.length && cls[0]) cls[0].f.voc = voc; if (intj.length && cls[0]) cls[0].f.intj = intj;
-    if (!cls.length) { if (!intj.length) return null; var o0 = intj.concat(voc.map(function (v) { return GN.NP(Object.assign({}, v, {voc: 1}), null); })).join(", "); return {text: o0.charAt(0).toUpperCase() + o0.slice(1) + (end || "."), warn: warn}; }
-    return {text: GN.sentence(cls), warn: warn, fs: cls};
+    if (!cls.length) { if (!intj.length) return null; var o0 = intj.concat(voc.map(function (v) { return GN.NP(Object.assign({}, v, {voc: 1}), null); })).join(", "); return {text: o0.charAt(0).toUpperCase() + o0.slice(1) + (end || "."), warn: warn, skip: skip}; }
+    return {text: GN.sentence(cls), warn: warn, skip: skip, fs: cls};
   }
   root.taxEnp = {parse: parse};
   if (typeof module !== "undefined" && module.exports) module.exports = root.taxEnp;
@@ -4414,7 +4477,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
   var STATE_ADJ = {"dead": "died", "gone": "gone", "lost": "lost", "broken": "broken", "finished": "ended", "over": "ended", "born": "born", "ready": "prepared", "prepared": "prepared"};
   var BE_HAVE = {"am": "have", "are": "have", "is": "has", "was": "has", "were": "have", "be": "have"};
   function unknownEnglish(text) {
-    return text.replace(/’/g, "'").replace(/[?!,.:;]/g, " ").split(/\s+/).filter(Boolean).filter(function (t, i) {
+    return text.replace(/’/g, "'").replace(/[?!,.:;()“”"]/g, " ").split(/\s+/).filter(Boolean).filter(function (t, i) {
       var low = t.toLowerCase();
       return !((/^[A-Z]/.test(t) && i > 0) || ENG.has(low) || CONTRACTIONS[low] || NEG_AUX[low] || VOCAB.past[low] || STATE_ADJ[low] || low === "an" || t === "I");
     });
@@ -9407,10 +9470,33 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     t = t.replace(/\s+/g, " ").replace(/^[\s,]+|[\s,]+$/g, "");
     return t.toLowerCase() === sent.replace(/’/g, "'").toLowerCase().replace(/^[\s,]+|[\s,]+$/g, "") ? sent : t;
   }
+  function engFail(sent, unk) {   // 영어를 블레아스어 문법으로 못 읽음: 안내는 고른 언어 이름으로
+    var fc = failCard(sent, ""), box = el("div", "t-piv"), hid = function (k) { return out.classList.contains("hide-" + k); };
+    fc.classList.add("fail"); fc.querySelector(".err").remove(); fc._unk = unk = unk.filter(function (w, i, a) { return a.indexOf(w) === i && w.toLowerCase() !== "had"; });
+    var want = [["bla", "블레아스어"], ["lis", "리스펠로나트"], ["net", "표준 네티어"]].filter(function (x) { return !hid(x[0]); }).map(function (x) { return x[1]; });
+    box.appendChild(el("p", "err", want.join("·") + "로는 아직 못 옮깁니다. " + (unk.length ? "블레아스어 어휘표에 없는 말: " + unk.join(", ") + "." : "아직 못 읽는 문형입니다 ('지금 번역할 수 있는 범위' 참고).")
+      + (!hid("lis") || !hid("net") ? " 리스펠로나트·네티어도 영어를 블레아스어 문법으로 먼저 읽습니다." : "")));
+    unk.forEach(function (w) {
+      var sg = WEB.sug[w.toLowerCase()]; if (!sg) return;
+      var row = el("div", "stack", w + " 대신 (뜻이 가까운 블레아스어 어휘, 누르면 바꿔 번역): ");
+      sg.forEach(function (x) {
+        var b = el("button", "copy", x[0] + " · " + x[1] + " " + x[2]);
+        b.addEventListener("click", function () { src.value = src.value.replace(new RegExp("\\b" + w + "\\b"), x[0]); run(); });
+        row.appendChild(b);
+      });
+      box.appendChild(row);
+    });
+    fc.appendChild(box);
+    return fc;
+  }
   function engSentence(sent, depth) {
     if (!depth) LIS_PERSON = /\b(?:he|she|him|her|his|hers|himself|herself)\b/i.test(sent);
     var plain = applyIdioms(sent);
-    if (plain !== sent) return [el("div", "stack", "(관용구를 풀어 읽음: " + sent + " → " + plain.replace(/⁂ /g, "") + ")")].concat(engSentence(plain.charAt(0).toUpperCase() + plain.slice(1), depth));
+    if (plain !== sent) {   // 풀어 읽어도 막히면 원문 그대로 보여 줌
+      var sub = engSentence(plain.charAt(0).toUpperCase() + plain.slice(1), depth), bad = sub.filter(function (c) { return c.classList.contains("fail"); });
+      if (bad.length) return sub.length === 1 && bad[0]._unk ? [engFail(sent, bad[0]._unk.filter(function (w) { return unknownEnglish(sent).indexOf(w) >= 0; }))] : [engFail(sent, [])];
+      return [el("div", "stack t-pivk", "(관용구를 풀어 읽음: " + sent + " → " + plain.replace(/⁂ /g, "") + ")")].concat(sub);
+    }
     var gk = sent.toLowerCase().replace(/’/g, "'").replace(/[^a-z' ]/g, "").trim();
     if (EN.greet[gk]) return [el("div", "stack", "(굳은 인사말: " + sent + ")")].concat(fromBleas(EN.greet[gk]));
     var pr = engParse(sent), trees = pr[0], map = pr[1], extra = [];
@@ -9446,20 +9532,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     trees = rank(trees, "eng");
     if (!trees.length) {
       var unk = unknownEnglish(sent).filter(function (w) { return LAST_EN.norm.indexOf(w.toLowerCase()) >= 0 || LAST_EN.norm.indexOf(w.toLowerCase().replace(/s$/, "")) >= 0; });
-      var fc = failCard(sent, unk.length ? "사전에 없는 낱말: " + unk.join(", ") + " — 블레아스어 어휘표에 아직 없는 말입니다." : FAIL);
-      fc.classList.add("fail");
-      unk.forEach(function (w) {
-        var sg = WEB.sug[w.toLowerCase()];
-        if (!sg) return;
-        var row = el("div", "stack", w + " 대신 (뜻이 가까운 블레아스어 어휘, 누르면 바꿔 번역): ");
-        sg.forEach(function (x) {
-          var b = el("button", "copy", x[0] + " · " + x[1] + " " + x[2]);
-          b.addEventListener("click", function () { src.value = src.value.replace(new RegExp("\\b" + w + "\\b"), x[0]); run(); });
-          row.appendChild(b);
-        });
-        fc.appendChild(row);
-      });
-      return [fc];
+      return [engFail(sent, unk)];
     }
     var used = LAST_EN.notes.concat(LAST_EN.forced.filter(function (n) { return LAST_EN.notes.indexOf(n) < 0 && sent.toLowerCase().indexOf(n.split(" → ")[0]) >= 0; }));
     // 이름(외래어)은 원음 표기로 (30항, 외래어 음운 대치표)
@@ -9911,7 +9984,9 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     var g = taxGrid(taxSplit(r.text)); if (!g) return null;
     var box = el("div", "lis t-taxo"); box.appendChild(el("div", "stack", label)); box.appendChild(g.node);
     var mk = taxMarks(g.ps); if (mk.length) box.appendChild(el("div", "stack tax-mk", mk.join(" · ")));
-    if (r.warn && r.warn.length) box.appendChild(el("p", "err", "사전에 없음, 소리대로 적음: " + r.warn.filter(function (x, i, a) { return a.indexOf(x) === i; }).join(", ")));
+    if (r.skip && r.skip.length) box.appendChild(el("p", "err", "옮기지 못하고 뺀 말: " + r.skip.filter(function (x, i, a) { return a.indexOf(x) === i; }).join(", ")));
+    r.warn = (r.warn || []).filter(function (x) { var z = x.split(" → "); return z[0] !== z[1]; });   // 철자가 그대로인 이름은 알릴 것 없음
+    if (r.warn.length) box.appendChild(el("p", "err", "사전에 없음, 소리대로 적음: " + r.warn.filter(function (x, i, a) { return a.indexOf(x) === i; }).join(", ")));
     box._g = g; return box;
   }
   function taxPivot(card, en) {   // 영어 직역을 거쳐 블레아스어·리스펠로나트·네티어
@@ -9968,9 +10043,13 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       if (!c.classList || !c.classList.contains("card") || c.querySelector(".t-taxo")) return;
       var rd = c.querySelector(":scope > .reading"), eg = Array.prototype.filter.call(c.querySelectorAll(".eng"), function (e) { return !e.closest(".alts") && e.textContent.trim(); })[0];
       var en = f === "eng" ? c.dataset.sent : eg ? eg.textContent : ""; if (!en || done[en]) return; done[en] = 1;
-      var rs = [], w = []; try { taxSplit(en.replace(/[()]/g, "").replace(/^As for /, "")).forEach(function (s) { var r = window.taxEnp.parse(s); if (r) { rs.push(r.text); w = w.concat(r.warn); } }); } catch (e) { return; }
-      if (!rs.length || w.length > 1 && w.length * 2 > en.split(/\s+/).length) return; var o = null; try { o = taxOut("타크데어" + (f === "eng" ? "" : " (영어 직역을 거쳐)"), {text: rs.join(" "), warn: w}); } catch (e) { o = null; } if (!o) return;
+      var rs = [], w = [], sk = []; try { taxSplit((f === "eng" ? en : en.replace(/[()]/g, "")).replace(/^As for /, "")).forEach(function (s) { var r = window.taxEnp.parse(s); if (r) { rs.push(r.text); w = w.concat(r.warn); sk = sk.concat(r.skip || []); } }); } catch (e) { return; }
+      if (!rs.length || w.length + sk.length > 1 && (w.length + sk.length) * 2 > en.split(/\s+/).length) return; var o = null; try { o = taxOut("타크데어" + (f === "eng" ? "" : " (영어 직역을 거쳐)"), {text: rs.join(" "), warn: w, skip: sk}); } catch (e) { o = null; } if (!o) return;
       if (!rd) { rd = el("div", "reading"); c.appendChild(rd); }
+      if (f === "eng" && c.classList.contains("fail") && !c.querySelector(".kor")) {   // 블레아스어로 못 읽은 영어 문장: 한국어는 타크데어로 읽은 짜임에서
+        var ko = ""; try { ko = o._g.ps.map(function (p) { return window.taxRender.render(p).ko; }).join(" "); } catch (e) { ko = ""; }
+        if (ko) rd.appendChild(el("div", "kor", ko));
+      }
       rd.appendChild(o);
     });
   }
@@ -10006,6 +10085,10 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     if (dwIn) cardsIn = digitNote(cardsIn, dwIn, f);
     cardsIn.forEach(function (c) { out.appendChild(c); if (f === "bla") blaAliasRestore(c, al[1]); });
     if (f !== "tax" && f !== "kor") try { taxAdd(cardsIn, f); } catch (e) { /* 타크데어 없이 */ }
+    if (f === "eng") cardsIn.forEach(function (c) {   // 어느 쪽으로도 못 읽은 문장
+      if (!c.classList.contains("fail")) return; var pv = c.querySelector(":scope > .t-piv"); if (pv) c.appendChild(pv);
+      if (!c.querySelector(".t-taxo")) c.insertBefore(el("p", "err", "이 문장은 아직 읽지 못했습니다."), pv);
+    });
     // 입력 언어의 분석 줄은 도착 언어와 상관없이 보인다
     var srcCls = f === "bla" ? ".t-bla" : f === "lis" ? ".t-lis" : f === "net" ? ".t-net" : f === "tax" ? ".t-tax" : null;
     if (srcCls) out.querySelectorAll(srcCls).forEach(function (x) { if (!x.closest(".lis") || f === "lis") x.classList.add("is-src"); });
@@ -10050,7 +10133,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
     useSample().then(function (sample) {
       if (!sample || id !== RUN_ID) return;
       var p = Promise.resolve();
-      if (f === "eng") p = rewriteEnglish(sample, id);
+      if (f === "eng" && ["bla", "lis", "net"].some(function (k) { return !out.classList.contains("hide-" + k); })) p = rewriteEnglish(sample, id);
       return p.then(function () { if (id === RUN_ID) return polishKorean(sample, id, f); });
     }).catch(function () { /* 다듬기 실패: 문법 번역 그대로 */ });
   }
@@ -10097,7 +10180,7 @@ var VOCAB = JSON.parse(document.getElementById("d-vocab").textContent);
       if (ko === "(문장 해석은 아직 못 함)") ko = "";
       if (!ko && !en) return;
       if (f === "net" && eEl && !en) en = "(none)";   // 네티어: 영어 직역이 없음 → 원문·글로싱·한국어 직역으로 영어를 새로 씀
-      var gt = card.querySelector(f === "lis" ? ".t-lis" : f === "net" ? ".t-net" : f === "tax" ? ".t-tax" : ".t-bla");
+      var gt = card.querySelector(f === "lis" ? ".t-lis" : f === "net" ? ".t-net" : f === "tax" ? ".t-tax" : ".t-bla") || card.querySelector(".t-tax");
       var gloss = gt ? gt.innerText.replace(/\t+/g, " ").replace(/\n{2,}/g, "\n").slice(0, 900) : "";
       var key = f + "|" + src + "|" + ko + "|" + en;
       jobs.push({k: kEl, e: eEl, ko: ko, en: en, key: key});
